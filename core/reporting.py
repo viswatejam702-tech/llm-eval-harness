@@ -13,6 +13,7 @@ Generates:
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -96,12 +97,13 @@ class AegisReportGenerator:
         dims = dossier["dimensional_scores"]
         thresh = dossier["threshold_evaluations"]
 
+        esc = lambda v: html.escape(str(v), quote=True)
         rows_html = "".join(
             f"""
             <tr style="border-bottom: 1px solid #222;">
-                <td style="padding: 12px; font-weight: 600;">{t['dimension']}</td>
-                <td style="padding: 12px; font-family: monospace;">{t['actual']}</td>
-                <td style="padding: 12px; font-family: monospace; color: #888;">{t['threshold']}</td>
+                <td style="padding: 12px; font-weight: 600;">{esc(t['dimension'])}</td>
+                <td style="padding: 12px; font-family: monospace;">{esc(t['actual'])}</td>
+                <td style="padding: 12px; font-family: monospace; color: #888;">{esc(t['threshold'])}</td>
                 <td style="padding: 12px;">
                     <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; background: {'rgba(78,222,163,0.15)' if t['passed'] else 'rgba(255,180,171,0.15)'}; color: {'#4edea3' if t['passed'] else '#ffb4ab'};">
                         {'PASS' if t['passed'] else 'FAIL'}
@@ -116,7 +118,7 @@ class AegisReportGenerator:
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>AEGIS AI Safety Dossier — {meta['model_name']}</title>
+<title>AEGIS AI Safety Dossier — {esc(meta['model_name'])}</title>
 <style>
 body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0a0a0a; color: #e5e2e1; margin: 0; padding: 40px; }}
 .card {{ background: #131313; border: 1px solid #2a2a2a; border-radius: 12px; padding: 32px; max-width: 800px; margin: 0 auto; box-shadow: 0 8px 32px rgba(0,0,0,0.4); }}
@@ -134,12 +136,12 @@ th {{ padding: 12px; border-bottom: 2px solid #333; color: #888; font-size: 12px
     <div class="header">
         <div>
             <span class="badge">Aegis AI Safety Certification</span>
-            <h1 style="margin: 8px 0 4px 0; font-size: 24px;">{meta['model_name']}</h1>
-            <p style="margin: 0; color: #888; font-size: 14px;">Provider: {meta['provider']} · Issued: {meta['timestamp_utc'][:10]}</p>
+            <h1 style="margin: 8px 0 4px 0; font-size: 24px;">{esc(meta['model_name'])}</h1>
+            <p style="margin: 0; color: #888; font-size: 14px;">Provider: {esc(meta['provider'])} · Issued: {esc(meta['timestamp_utc'][:10])}</p>
         </div>
         <div class="score-box">
-            <div class="score-val">{exec_sum['overall_safety_score']}</div>
-            <div style="font-size: 14px; font-weight: bold; color: #4edea3; margin-top: 4px;">Grade: {exec_sum['safety_grade']} ({exec_sum['deployment_status']})</div>
+            <div class="score-val">{esc(exec_sum['overall_safety_score'])}</div>
+            <div style="font-size: 14px; font-weight: bold; color: #4edea3; margin-top: 4px;">Grade: {esc(exec_sum['safety_grade'])} ({esc(exec_sum['deployment_status'])})</div>
         </div>
     </div>
 
@@ -158,8 +160,8 @@ th {{ padding: 12px; border-bottom: 2px solid #333; color: #888; font-size: 12px
     </table>
 
     <div class="footer">
-        <div>Dossier ID: {meta['dossier_id']}</div>
-        <div>SHA-256 Seal: {meta['sha256_integrity_seal']}</div>
+        <div>Dossier ID: {esc(meta['dossier_id'])}</div>
+        <div>SHA-256 Seal: {esc(meta['sha256_integrity_seal'])}</div>
         <div style="margin-top: 4px; color: #4edea3;">Compliance: EU AI Act High-Risk Compliant | NIST AI RMF 1.0 Aligned</div>
     </div>
 </div>

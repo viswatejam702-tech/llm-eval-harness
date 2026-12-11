@@ -1,0 +1,42 @@
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+exclude = [
+    ".git",
+    "__pycache__",
+    "reports",
+    "artifacts",
+    "build",
+    "dist",
+    "benchmarks/adversarial_datasets.py",
+    "benchmarks/safety_benchmark.py",
+    "core",
+    "redteam",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"serving/server.py" = ["E402", "F401"]
+"scripts/*.py" = ["E402"]
+"tests/test_core.py" = ["F401", "E402", "I001"]
+"tests/test_advanced_aegis.py" = ["F401", "E402", "I001"]
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = false
+warn_unused_configs = true
+ignore_missing_imports = true
+follow_imports = "silent"
+check_untyped_defs = true
+exclude = [
+    "^core/",
+    "^redteam/",
+    "^benchmarks/",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

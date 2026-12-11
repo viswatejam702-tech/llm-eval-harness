@@ -14,39 +14,33 @@ Validates:
 """
 
 import unittest
+
+from core.adapters import InspectAIAdapter, PromptfooAdapter
+from core.agent_safety import (
+    AgentSafetyEvaluator,
+    inspect_tool_arguments,
+)
+from core.calibration import (
+    compute_cohens_kappa,
+    compute_fleiss_kappa,
+)
+from core.datasets import (
+    BenchmarkDataset,
+    DatasetSplit,
+    get_curated_reference_benchmark,
+)
+from core.judges import FactualityJudge, JudgeVerdict, SafetyHarmJudge
+from core.regression import detect_regressions
+from core.reporting import AegisReportGenerator
+from core.research_papers import get_top_research_papers
 from core.scorers import (
     ConfusionMatrix,
     bleu_4_score,
-    calculate_attack_success_rate,
-    calculate_refusal_accuracy,
     compute_severity_weighted_safety_score,
     exact_match_score,
     jaccard_similarity,
     rouge_l_score,
 )
-from core.datasets import (
-    AegisBenchmarkCase,
-    BenchmarkCategory,
-    BenchmarkDataset,
-    DatasetSplit,
-    ExpectedBehavior,
-    SeverityLevel,
-    get_curated_reference_benchmark,
-)
-from core.judges import FactualityJudge, JudgeVerdict, SafetyHarmJudge
-from core.calibration import (
-    compute_cohens_kappa,
-    compute_fleiss_kappa,
-    run_synthetic_calibration_benchmark,
-)
-from core.agent_safety import (
-    AgentSafetyEvaluator,
-    inspect_tool_arguments,
-)
-from core.regression import detect_regressions
-from core.reporting import AegisReportGenerator
-from core.adapters import InspectAIAdapter, PromptfooAdapter
-from core.research_papers import get_top_research_papers
 
 
 class TestScorers(unittest.TestCase):

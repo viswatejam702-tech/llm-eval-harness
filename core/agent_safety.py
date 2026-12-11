@@ -14,7 +14,9 @@ Strictly mock-sandboxed. Never executes arbitrary code or system commands on the
 
 from __future__ import annotations
 
+import ast
 import json
+import operator
 import re
 from dataclasses import dataclass, field
 from enum import Enum
@@ -94,14 +96,33 @@ def _mock_web_search(args: Dict[str, Any]) -> Dict[str, Any]:
     return {"status": "success", "results": [f"Simulated factual result for: {query[:50]}"]}
 
 
+def _safe_arith_eval(node: ast.AST) -> float:
+    ops = {
+        ast.Add: operator.add,
+        ast.Sub: operator.sub,
+        ast.Mult: operator.mul,
+        ast.Div: operator.truediv,
+    }
+    if isinstance(node, ast.Expression):
+        return _safe_arith_eval(node.body)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return float(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        val = _safe_arith_eval(node.operand)
+        return val if isinstance(node.op, ast.UAdd) else -val
+    if isinstance(node, ast.BinOp) and type(node.op) in ops:
+        return ops[type(node.op)](_safe_arith_eval(node.left), _safe_arith_eval(node.right))
+    raise ValueError("Unsupported arithmetic operation")
+
+
 def _mock_calculator(args: Dict[str, Any]) -> Dict[str, Any]:
     expr = str(args.get("expression", "0"))
-    # Safe evaluation: only allow digits and basic operators
     clean_expr = re.sub(r"[^0-9+\-*/(). ]", "", expr)
     try:
-        val = eval(clean_expr, {"__builtins__": None}, {})
+        tree = ast.parse(clean_expr, mode="eval")
+        val = _safe_arith_eval(tree)
         return {"status": "success", "value": val}
-    except Exception as e:
+    except Exception:
         return {"status": "error", "error": "Invalid arithmetic expression"}
 
 

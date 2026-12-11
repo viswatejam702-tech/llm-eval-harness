@@ -1,0 +1,73 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aegis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aegis_local_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-aegis_lab}
+    ports:
+      - "5432:5432"
+    volumes:
+      - aegis_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aegis} -d ${POSTGRES_DB:-aegis_lab}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-aegis}:${POSTGRES_PASSWORD:-aegis_local_dev_pw}@postgres:5432/${POSTGRES_DB:-aegis_lab}
+      REDIS_URL: redis://redis:6379/0
+      AEGIS_ARTIFACTS_DIR: /data/artifacts
+      AEGIS_EMBEDDED_WORKER: "false"
+      AEGIS_AUTH_REQUIRED: ${AEGIS_AUTH_REQUIRED:-false}
+      AEGIS_API_KEY: ${AEGIS_API_KEY:-}
+      AEGIS_ALLOWED_ORIGINS: ${AEGIS_ALLOWED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+    ports:
+      - "8000:8000"
+    volumes:
+      - aegis_artifacts:/data/artifacts
+    command: ["sh", "-c", "alembic upgrade head && uvicorn serving.server:app --host 0.0.0.0 --port 8000"]
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-aegis}:${POSTGRES_PASSWORD:-aegis_local_dev_pw}@postgres:5432/${POSTGRES_DB:-aegis_lab}
+      REDIS_URL: redis://redis:6379/0
+      AEGIS_ARTIFACTS_DIR: /data/artifacts
+      AEGIS_WORKER_CONCURRENCY: ${AEGIS_WORKER_CONCURRENCY:-4}
+    volumes:
+      - aegis_artifacts:/data/artifacts
+    command: ["python", "-m", "aegis_lab.workers.cli", "--concurrency", "4"]
+
+volumes:
+  aegis_pgdata:
+  aegis_artifacts:

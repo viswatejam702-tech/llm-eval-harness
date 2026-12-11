@@ -23,10 +23,19 @@ build/
 .DS_Store
 Thumbs.db
 
-# ─── Reports (keep directory, ignore generated files) ─────────────────────────
+# ─── Reports (keep directory, ignore generated scratch outputs except published benchmark) ───
 reports/*.json
+!reports/benchmark_results.json
 reports/*.html
 reports/*.pdf
+reports/*.png
+
+# ─── Runtime Databases, Caches & Artifacts ────────────────────────────────────
+data/
+artifacts/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # ─── Workspace ────────────────────────────────────────────────────────────────
 workspace/

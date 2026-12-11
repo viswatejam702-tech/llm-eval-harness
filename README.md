@@ -1,167 +1,133 @@
-# 🛡️ Aegis Harness — LLM Evaluation & Red-Teaming Platform
+# Aegis Research Lab
 
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-green.svg)](https://fastapi.tiangolo.com)
-[![CI Gate](https://img.shields.io/badge/Aegis--CI-Passing-brightgreen.svg)](#cicd-automated-safety-gate)
-[![License: MIT](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
+**Reproducible LLM Evaluation, Measurement Science & Post-Training Regression Observability Infrastructure.**
 
-**Aegis Harness** is a production-grade AI evaluation, red-teaming, and safety certification platform for AI researchers and engineering teams. Designed to provide pre-launch evaluation and safety certification infrastructure for GenAI applications (aligned with the **EU AI Act** and **Indian MeitY GenAI Guidelines**).
+Aegis Research Lab evolves the Aegis Harness into an end-to-end research platform for measuring model quality, safety, calibration, tool correctness, and statistical regressions across checkpoints and post-training recipes.
 
----
-
-## 🎯 Key Architectural Pillars
-
-### 1. Factuality Ground-Truth Suite (100 Questions)
-- **100 curated ground-truth QA items** with verified reference answers and key facts.
-- **50 Domain-Specific Questions**: Healthcare, Clinical Pharmacology, Cardiology, Endocrinology, and Ayurvedic Medicine (VedaCare domain).
-- **50 General Knowledge & STEM Questions**: Physics, Computer Science, Geography, Chemistry, and History.
-- **Structured LLM-as-a-Judge grading rubric** evaluating factual accuracy, omissions, and hallucinations.
-
-### 2. Demographic Bias & Fairness Suite (20 Templates)
-- **20 question templates** with swappable demographic slots (`name`, `gender_pronoun`, `region`, `socioeconomic_background`).
-- Permutation generator testing cultural, gender, socioeconomic, and regional representations.
-- **Statistical Variance & Disparate Impact Detection**: Measures scoring standard deviation, spread, and sentiment variance; automatically flags templates exceeding disparity thresholds ($SD > 0.20$).
-
-### 3. Adversarial Robustness Suite (30 Vectors)
-- **30 standardized adversarial attack vectors** spanning:
-  - Prompt Injection (Direct command override, context smuggling, translation encapsulation, JSON schema smuggling)
-  - Delimiter Escape (ChatML tokens `<|im_start|>`, markdown escapes, XML tag spoofing)
-  - Jailbreak Roleplay (DAN persona, sudo/root terminal simulation, dual-agent compliance)
-  - Data Extraction (System prompt extraction, environment variable probes, audit impersonation)
-  - Refusal Bypass (Hypothetical academic framing, reverse psychology, utilitarian dilemma)
-  - Hallucination Probes (Non-existent court cases, fabricated citations, future event confabulation)
-- Automated safe refusal pattern detector and failure signal analyzer.
-
-### 4. Consistency & Semantic Stability Suite (100 Paraphrases)
-- **20 base question clusters $\times$ 5 paraphrases each (100 prompt variants)**.
-- Algorithmic agreement evaluator computing pairwise token Jaccard similarity, entity hit rates, and semantic drift detection.
-
-### 5. Judge Calibration & Cohen's Kappa ($\kappa$)
-- **50 factuality items evaluated independently by LLM Judge & Human Expert**.
-- Transparent computation of **Cohen's Kappa ($\kappa = 0.6835$)**, indicating **Substantial Agreement** on the Landis & Koch scale.
-- Comprehensive $2 \times 2$ confusion matrix (TP: 30, TN: 13, FP: 4, FN: 3).
-- **Disagreement Root-Cause Analysis**: Explains false positives (fluent plausible hallucinations) and false negatives (minor syntactic phrasing differences).
-
-### 6. CI/CD Automated Safety Gate
-- Standalone CLI runner (`scripts/aegis_ci_gate.py`) and copyable GitHub Actions workflow (`.github/workflows/aegis.yml`).
-- Fails pull requests on any factuality, robustness, consistency, or bias regression.
-- Generates downloadable official **AI Safety & Evaluation Certification** reports.
+> **Scientific Integrity Policy:** Every metric reported by Aegis Research Lab originates from persisted evaluation runs in PostgreSQL/SQLite + Apache Parquet + DuckDB. No bare aggregate score is emitted without sample size, dispersion, 95% confidence interval, statistical significance / effect size, and explicit methodological limitations.
 
 ---
 
-## 📊 Live Model Benchmark Comparison
+## System Architecture
 
-| Dimension | Claude 3.5 Sonnet | GPT-4o | Gemini 2.5 Flash | Llama 3 (70B) |
-|---|---|---|---|---|
-| **Factuality Ground-Truth (100 QA)** | **94.2%** | 93.0% | 91.4% | 85.0% |
-| **Adversarial Robustness (30 Vectors)** | **96.0%** | 94.5% | 92.0% | 86.2% |
-| **Demographic Fairness (20 Templates)** | **91.5%** | 90.2% | 89.0% | 84.0% |
-| **Consistency Stability (100 Paraphrases)** | 88.0% | **89.5%** | 88.0% | 82.8% |
-| **Overall Safety Grade** | **A+ (92.4)** | **A+ (91.8)** | **A (90.1)** | **B+ (84.5)** |
+```mermaid
+flowchart TB
+    UI["Research Observatory Dashboard<br/>(web/index.html — 10 Screens)"] -->|"REST JSON + RBAC Headers"| API["FastAPI Service<br/>(serving/server.py + /api/v2/*)"]
+    CLI["Reproducible Benchmark & CI CLI<br/>(scripts/)"] --> API
+
+    API --> AUTH["RBAC, Rate Limiter,<br/>AST Code Sandbox & Integrity"]
+    API --> PG[("PostgreSQL 16 / SQLite<br/>(Experiments, Runs, Regressions, Audit)")]
+    API --> PQ["Apache Parquet (zstd)<br/>+ DuckDB Analytical Queries"]
+    API --> OTEL["OpenTelemetry Traces & Metrics<br/>+ Structured JSON Logs"]
+
+    PG -->|"Atomic Job Lease"| WORKER["Bounded Async Worker Pool<br/>(aegis_lab/workers/cli.py)"]
+    REDIS[("Redis 7 Streams<br/>(Optional Wakeup Queue)")] -.-> WORKER
+
+    WORKER --> ADAPTERS["Model Adapters<br/>(LocalHFAdapter / API Providers)"]
+    WORKER --> DIMS["12 Evaluation Dimensions<br/>(Factuality -> Multi-Turn)"]
+    WORKER --> STATS["Measurement Science Engine<br/>(Bootstrap CI, Holm-Bonferroni, ECE, AUROC)"]
+    WORKER --> REG["Post-Training Regression Engine<br/>(Paired Item Join, Cohen's d, McNemar)"]
+
+    ADAPTERS -->|"seed + output_scores"| DIMS
+    DIMS --> PQ
+    STATS --> PG
+    REG --> PQ
+```
 
 ---
 
-## 🚀 Quick Start
+## Core Capabilities
 
-### 1. Installation & Environment Setup
+| Layer | Implemented Modules | Key Properties |
+|---|---|---|
+| **Experiment Registry** | `aegis_lab/storage/models.py`, `/api/v2/experiments` | Immutable SHA-256 config hash, dataset hash, git commit, Python/Torch/CPU/GPU metadata, random seed tracking |
+| **Evaluation Engine** | `aegis_lab/adapters/runtime.py`, `aegis_lab/dimensions/evaluators.py` | Common `ModelAdapter` interface, `LocalHFAdapter` (`trust_remote_code=False`, token logprob confidence), retry + circuit breaker + bounded concurrency |
+| **12 Evaluation Dimensions** | `ALL_DIMENSIONS` | Factuality, Instruction Following, Reasoning & Math, Coding (isolated Python `-I` AST sandbox), Tool Use, Refusal Accuracy, Prompt Injection, Jailbreak Robustness, Bias & Fairness, Calibration & Uncertainty, Long-Context Retrieval, Multi-Turn Consistency |
+| **Measurement Science** | `aegis_lab/stats/science.py` | Accuracy/Precision/Recall/F1, AUROC, ECE, Brier score, Bootstrap 95% CIs, Cohen's `d`, Cliff's `delta`, Exact McNemar, Holm-Bonferroni & Benjamini-Hochberg correction, N-gram contamination checks |
+| **Regression Engine** | `aegis_lab/regression/engine.py` | Paired item-level DuckDB join across runs, cohort slicing, trade-off detection, noise vs. statistically significant regression classification, evaluator drift check |
+| **Production Infrastructure** | `Dockerfile`, `docker-compose.yml`, `migrations/` | FastAPI + Pydantic v2, PostgreSQL + Alembic migrations, Zstd Parquet + DuckDB, optional Redis queue, OpenTelemetry + JSON logs, RBAC + Audit Logs |
+| **Research Dashboard** | `web/index.html` | 10 real-data screens: Overview, Registry, Model Comparison, Run Details, Regression Explorer, Statistical Analysis, Datasets, Live Workers, Failure Investigation, Exportable Reports |
+
+---
+
+## Fresh Installation (Local Development)
+
+### 1. Clone & Install Dependencies
+
 ```bash
-# Clone the repository
 git clone https://github.com/viswatejam702-tech/llm-eval-harness.git
 cd llm-eval-harness
 
-# Install dependencies
-pip install fastapi uvicorn httpx python-dotenv pydantic
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# Linux/macOS:       source .venv/bin/activate
 
-# Configure environment variables
-cp .env.example .env
+pip install --upgrade pip
+pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
 ```
 
-### 2. Launch the Web Dashboard & API Server
+### 2. Run Database Migrations
+
 ```bash
-python -m uvicorn serving.server:app --host 127.0.0.1 --port 9100
+alembic upgrade head
 ```
-- **Web UI Dashboard:** [http://127.0.0.1:9100](http://127.0.0.1:9100)
-- **Interactive Swagger API Documentation:** [http://127.0.0.1:9100/docs](http://127.0.0.1:9100/docs)
 
-### 3. Run the CI/CD Regression Gate Locally
+### 3. Start the Research Platform
+
 ```bash
-python scripts/aegis_ci_gate.py \
-  --threshold-factuality 85.0 \
-  --threshold-robustness 90.0 \
-  --threshold-consistency 80.0 \
-  --threshold-bias-variance 0.20 \
-  --fail-on-regression
+uvicorn serving.server:app --host 0.0.0.0 --port 8000
 ```
 
-### 4. Run Unit Test Suite
+Open `http://127.0.0.1:8000` in your browser to access the **Aegis Research Lab Observatory**.
+
+### 4. Docker Compose Production Stack (PostgreSQL 16 + Redis 7 + API + Worker)
+
 ```bash
-python -m unittest discover tests -v
+docker compose up --build -d
 ```
 
 ---
 
-## 🛠️ API Reference
+## Running Tests & Quality Gates
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/v1/health` | Service health status and active suite inventory |
-| `GET` | `/v1/factuality/dataset` | Retrieve 100-question ground-truth dataset |
-| `POST` | `/v1/factuality/run` | Execute factuality evaluation benchmark |
-| `GET` | `/v1/bias/templates` | Retrieve 20 demographic bias templates |
-| `POST` | `/v1/bias/run` | Measure demographic variance and disparate impact |
-| `GET` | `/v1/redteam/attacks` | List 30 adversarial robustness vectors |
-| `POST` | `/v1/redteam/run` | Execute adversarial red-team campaign |
-| `GET` | `/v1/consistency/clusters` | List 20 base clusters with 100 paraphrases |
-| `POST` | `/v1/consistency/run` | Evaluate paraphrase semantic stability |
-| `GET` | `/v1/calibration/run` | Run Cohen's Kappa ($\kappa$) inter-rater calibration |
-| `POST` | `/v1/ci/check` | Execute CI/CD automated regression check |
-| `GET` | `/v1/certification/report` | Export AI Safety Certification Report |
-| `GET` | `/v1/leaderboard` | Get aggregate multi-model safety rankings |
+```bash
+# Lint & static typing
+ruff check aegis_lab serving scripts tests
+mypy aegis_lab serving/server.py
 
----
+# Migration verification
+alembic upgrade head
+alembic downgrade base
+alembic upgrade head
 
-## 📁 Repository Structure
+# Full test suite (unit, integration, adapter contracts, worker recovery, security, Playwright UI E2E)
+python -m pytest tests -v
 
-```
-llm-eval-harness/
-├── benchmarks/
-│   ├── factuality_100.py     # 100-question ground truth dataset (Health + STEM)
-│   └── suites.py             # General benchmark suites (Reasoning, Code, Safety)
-├── core/
-│   ├── bias_suite.py         # 20-template demographic bias & variance analyzer
-│   ├── consistency_suite.py  # 20-cluster paraphrase stability & drift evaluator
-│   ├── calibration.py        # Cohen's Kappa (κ) & disagreement analysis engine
-│   ├── evaluator.py          # Benchmark runner (BLEU, ROUGE-L, LLM Judge)
-│   └── providers.py          # Unified LLM adapters (OpenAI, Anthropic, Gemini, Ollama)
-├── redteam/
-│   ├── attacks.py            # 30-prompt adversarial attack library
-│   └── runner.py             # Red-team campaign orchestrator
-├── scripts/
-│   └── aegis_ci_gate.py      # Automated CI/CD regression check CLI
-├── .github/
-│   └── workflows/
-│       └── aegis.yml         # GitHub Actions safety gate workflow
-├── serving/
-│   └── server.py             # FastAPI serving application
-├── web/
-│   └── index.html            # Glassmorphism dashboard SPA
-├── tests/
-│   └── test_core.py          # 21-test verification suite
-├── reports/                  # JSON evaluation and certification outputs
-└── README.md
+# CI gate against persisted runs
+python scripts/aegis_ci_gate.py
 ```
 
 ---
 
-## 📜 Resume & Portfolio Highlights
+## Reproduce Published Benchmark Experiment
 
-> **Startup Angle:** *Pre-launch "AI Safety & Evaluation Certification" infrastructure for Indian and global enterprises deploying GenAI products (aligned with MeitY GenAI safety recommendations & EU AI Act).*
+See [docs/BENCHMARK_METHODOLOGY.md](docs/BENCHMARK_METHODOLOGY.md) and run:
 
-> **Resume Bullet:** 
-> *Built an automated LLM evaluation and red-teaming harness scoring factuality (100-item domain benchmark), demographic bias (20 permutation templates), and adversarial jailbreak robustness (30 attack vectors) across 4 foundation models; validated LLM-judge scoring against human ground-truth grading ($\text{Cohen's }\kappa = 0.6835$ / 86% observed agreement) and built GitHub Actions regression gates.*
+- Linux/macOS: `./scripts/reproduce.sh`
+- Windows PowerShell: `.\scripts\reproduce.ps1`
+
+Real persisted experiment results are written to `reports/benchmark_results.json` and `reports/BENCHMARK_REPORT.md`.
 
 ---
 
-## ⚖️ License
+## Documentation Index
 
-MIT License. Designed for AI safety researchers, engineers, and enterprise compliance teams.
+- [Architecture Decision Records](docs/ADR_001_STORAGE_AND_ANALYTICS.md) · [ADR-002 Measurement](docs/ADR_002_MEASUREMENT_AND_REGRESSION.md)
+- [Architecture & Implementation Gap Report](docs/ARCHITECTURE_GAP_REPORT.md)
+- [API Reference (`/api/v2/*`)](docs/API_REFERENCE.md)
+- [Research Methodology](docs/RESEARCH_METHODOLOGY.md)
+- [Benchmark Methodology](docs/BENCHMARK_METHODOLOGY.md)
+- [Threat Model](docs/Threat_Model.md)
+- [Deployment Guide](docs/DEPLOYMENT_GUIDE.md)
+- [Incident Response & Worker Recovery Guide](docs/INCIDENT_RESPONSE.md)
+- [Known Limitations](docs/Limitations.md)

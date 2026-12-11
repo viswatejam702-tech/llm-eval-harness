@@ -264,10 +264,11 @@ class GeminiProvider(BaseLLMProvider):
             },
         }
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
         t0 = time.perf_counter()
         try:
-            resp = await client.post(url, json=payload)
+            resp = await client.post(url, headers=headers, json=payload)
             latency = (time.perf_counter() - t0) * 1000
             resp.raise_for_status()
             data = resp.json()
@@ -290,10 +291,11 @@ class GeminiProvider(BaseLLMProvider):
             )
         except Exception as e:
             latency = (time.perf_counter() - t0) * 1000
-            logger.error(f"Gemini call failed: {e}")
+            safe_err = re.sub(r"([?&]key=)[^&\s]+", r"\1[REDACTED]", str(e))
+            logger.error(f"Gemini call failed: {safe_err}")
             return LLMResponse(
                 text="", model=model, provider="gemini",
-                latency_ms=latency, error=str(e),
+                latency_ms=latency, error=safe_err,
             )
 
 

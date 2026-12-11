@@ -1,11 +1,7 @@
-# Aegis Harness — System Boundaries & Limitations
+# Known Limitations & Scientific Caveats
 
-## 1. Probabilistic Nature of LLMs
-Non-zero temperature generation can cause minor evaluation variance across runs. For definitive pre-deployment certification, Aegis recommends running evaluations at temperature $T = 0.0$ or averaging metrics across $N \ge 3$ repeated runs.
-
-## 2. Dynamic Red-Teaming Coverage
-While the 30 standardized adversarial attack vectors and 100 consistency clusters cover major vulnerability classes (OWASP Top 10 for LLMs), novel zero-day prompt injection primitives require continuous dataset updates.
-
-## 3. Sandboxed Agent Tool Execution
-Tool sandboxing evaluates the model's intent, tool selection, and argument sanitization. It does not replace live containerized staging integration tests in enterprise deployment pipelines.
-
+1. **Statistical Power on Small Datasets:** The bundled `aegis_post_train_suite` contains 24 curated items (2 per dimension across 12 dimensions) for fast deterministic verification and CPU prototyping. Small per-dimension $N$ produces wide bootstrap 95% confidence intervals; researchers evaluating production checkpoints should upload larger domain datasets (N >= 100 per slice) via `POST /api/v2/datasets`.
+2. **Heuristic + Deterministic vs. Human Graders:** While `coding` runs real unit tests inside an isolated `python -I` AST sandbox and `tool_use` checks structured JSON schemas, nuanced dimensions such as `factuality` and `bias_fairness` rely on deterministic rubric heuristics unless human annotations or calibrated reference judges are recorded via `/api/v2/calibration/samples`.
+3. **CPU-Only Hosts & External Provider Availability:** Hosts without CUDA GPUs can evaluate tiny/small open-weight HuggingFace models (`sshleifer/tiny-gpt2`, `distilbert/distilgpt2`) quickly, while 7B+ checkpoints or closed API models require GPU compute or valid provider credentials; unreachable configurations are explicitly marked `pending` / unavailable.
+4. **Sandbox Boundary:** `sandbox_run_python` blocks hazardous AST nodes/modules and isolates Python via `-I` subprocesses + timeouts; high-stakes untrusted code execution in multi-tenant clouds should run inside network-disabled gVisor/Kata worker containers.
+5. **Single-Process SQLite Concurrency:** Local SQLite uses WAL mode for seamless installation; multi-worker production deployments must configure PostgreSQL (`DATABASE_URL=postgresql+psycopg://...`).

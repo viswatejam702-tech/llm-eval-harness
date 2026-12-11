@@ -1,0 +1,15 @@
+.git
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+*.db
+*.db-wal
+*.db-shm
+artifacts/
+reports/*.png
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.env

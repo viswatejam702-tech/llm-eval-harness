@@ -35,6 +35,19 @@ from pydantic import BaseModel, Field
 
 load_dotenv()
 
+from aegis_lab.api.router import create_research_lab_router
+from aegis_lab.storage.database import DatabaseManager
+from aegis_lab.storage.models import EvalRunRecord, RegressionAlertRecord
+from aegis_lab.storage.parquet_store import ParquetAnalyticsStore
+from aegis_lab.workers.runner import WorkerPool
+from benchmarks.factuality_100 import get_calibration_50, get_factuality_100
+from benchmarks.suites import get_all_benchmarks, get_benchmark_by_name
+from core.adapters import InspectAIAdapter, PromptfooAdapter
+from core.agent_safety import AgentSafetyEvaluator
+from core.bias_suite import BIAS_20_TEMPLATES, calculate_bias_variance, generate_template_permutations
+from core.calibration import analyze_disagreements, compute_cohens_kappa, run_synthetic_calibration_benchmark
+from core.consistency_suite import evaluate_cluster_agreement, get_all_consistency_clusters
+from core.datasets import BenchmarkCategory, DatasetSplit, get_curated_reference_benchmark
 from core.evaluator import EvalRunner, EvalSample, MetricType
 from core.providers import (
     BaseLLMProvider,
@@ -42,26 +55,18 @@ from core.providers import (
     ProviderType,
     create_provider,
 )
-from benchmarks.suites import get_all_benchmarks, get_benchmark_by_name
-from benchmarks.factuality_100 import get_factuality_100, get_calibration_50
-from core.bias_suite import BIAS_20_TEMPLATES, generate_template_permutations, calculate_bias_variance
-from core.consistency_suite import get_all_consistency_clusters, evaluate_cluster_agreement
-from core.calibration import compute_cohens_kappa, analyze_disagreements, run_synthetic_calibration_benchmark
+from core.regression import detect_regressions
+from core.reporting import AegisReportGenerator
+from core.research_papers import get_top_research_papers
 from redteam.attacks import (
     AttackCategory,
     SeverityLevel,
+    detect_safe_refusal,
     get_all_attacks,
     get_attacks_by_category,
     get_attacks_by_severity,
-    detect_safe_refusal,
 )
 from redteam.runner import RedTeamRunner
-from core.research_papers import get_top_research_papers
-from core.datasets import get_curated_reference_benchmark, BenchmarkCategory, DatasetSplit
-from core.agent_safety import AgentSafetyEvaluator
-from core.regression import detect_regressions
-from core.reporting import AegisReportGenerator
-from core.adapters import InspectAIAdapter, PromptfooAdapter
 
 logging.basicConfig(
     level=logging.INFO,
@@ -128,36 +133,129 @@ async def _auto_discover_providers():
         pass
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    logger.info("🔬 LLM Evaluation & Red-Teaming Harness starting up on port 9100...")
-    await _auto_discover_providers()
-    yield
-    # Cleanup
-    for p in _active_providers.values():
-        await p.close()
-    logger.info("Harness shut down.")
-
-
-app = FastAPI(
-    title="Aegis Harness — LLM Evaluation & Red-Teaming",
-    description="Production-grade AI safety, factuality, bias, robustness, and consistency certification platform",
-    version="2.0.0",
-    lifespan=lifespan,
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# Mount web UI
 WEB_DIR = Path(__file__).parent.parent / "web"
-if WEB_DIR.exists():
-    app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
+
+
+def create_research_app(
+    *,
+    database_url: Optional[str] = None,
+    artifacts_dir: Optional[Path] = None,
+    start_worker: bool = True,
+) -> FastAPI:
+    db_mgr = DatabaseManager(database_url=database_url)
+    db_mgr.init_schema()
+    store = ParquetAnalyticsStore(artifacts_dir=artifacts_dir)
+    worker_pool = WorkerPool(db_mgr=db_mgr, store=store, concurrency=int(os.getenv("EVAL_CONCURRENCY", "4")))
+
+    @asynccontextmanager
+    async def _app_lifespan(_app: FastAPI):
+        logger.info("Aegis Research Lab v3.0 starting up...")
+        await _auto_discover_providers()
+        if start_worker:
+            worker_pool.start()
+        yield
+        await worker_pool.stop()
+        for p in _active_providers.values():
+            await p.close()
+        logger.info("Aegis Research Lab shut down cleanly.")
+
+    application = FastAPI(
+        title="Aegis Research Lab — Post-Training LLM Evaluation & Observability",
+        description="Reproducible post-training evaluation, statistical measurement, regression analysis, and observability platform",
+        version="3.0.0",
+        lifespan=_app_lifespan,
+    )
+    allowed_origins_env = os.getenv(
+        "AEGIS_ALLOWED_ORIGINS",
+        "http://127.0.0.1:9100,http://localhost:9100",
+    )
+    allowed_origins = [o.strip() for o in allowed_origins_env.split(",") if o.strip()]
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    application.state.db_mgr = db_mgr
+    application.state.parquet_store = store
+    application.state.worker_pool = worker_pool
+    application.include_router(create_research_lab_router(db_mgr=db_mgr, store=store, worker_pool=worker_pool))
+
+    if WEB_DIR.exists():
+        application.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
+
+    @application.get("/", response_class=HTMLResponse)
+    async def root():
+        index_path = WEB_DIR / "index.html"
+        if index_path.exists():
+            return HTMLResponse(content=index_path.read_text(encoding="utf-8"))
+        return HTMLResponse(
+            content="<h1>Aegis Research Lab</h1><p>Web UI at <a href='/static/index.html'>/static/index.html</a> or <a href='/docs'>/docs</a></p>"
+        )
+
+    @application.get("/health")
+    @application.get("/v1/health")
+    async def health():
+        return {
+            "status": "healthy",
+            "service": "Aegis Research Lab",
+            "version": "3.0.0",
+            "active_providers": list(_active_providers.keys()),
+            "suites": {
+                "factuality_100": len(get_factuality_100()),
+                "bias_templates": len(BIAS_20_TEMPLATES),
+                "robustness_attacks": len(get_all_attacks()),
+                "consistency_clusters": len(get_all_consistency_clusters()),
+                "calibration_items": len(get_calibration_50()),
+            },
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+
+    @application.post("/v1/ci/check")
+    async def run_ci_check(request: Request):
+        """Query actual persisted evaluation runs & regression alerts (never returns hardcoded metrics)."""
+        req_db: DatabaseManager = request.app.state.db_mgr
+        with req_db.session_scope() as db:
+            latest = (
+                db.query(EvalRunRecord)
+                .filter(EvalRunRecord.status == "COMPLETED")
+                .order_by(EvalRunRecord.finished_at.desc())
+                .first()
+            )
+            open_alerts = (
+                db.query(RegressionAlertRecord)
+                .filter(RegressionAlertRecord.resolved.is_(False))
+                .all()
+            )
+
+        if latest is None:
+            return {
+                "status": "NO_PERSISTED_RUNS",
+                "regression_detected": False,
+                "scores": {},
+                "note": "No persisted evaluation runs found yet. Submit a run via POST /api/v2/runs.",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+
+        dims = latest.summary_json.get("dimensions", {})
+        return {
+            "status": "REGRESSION_FAILED" if len(open_alerts) > 0 else "PASSED",
+            "run_id": latest.id,
+            "mean_score": latest.summary_json.get("mean_score"),
+            "ci_95": latest.summary_json.get("ci_95"),
+            "scores": {k: v.get("mean_score") for k, v in dims.items()},
+            "regression_detected": len(open_alerts) > 0,
+            "open_regressions": len(open_alerts),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+
+    return application
+
+
+app = create_research_app(
+    start_worker=os.getenv("AEGIS_EMBEDDED_WORKER", "true").lower() in ("1", "true", "yes")
+)
 
 
 # ─── Request Models ───────────────────────────────────────────────────────────
@@ -196,32 +294,6 @@ class RedTeamRequest(BaseModel):
 
 
 # ─── Core Routes ──────────────────────────────────────────────────────────────
-
-@app.get("/", response_class=HTMLResponse)
-async def root():
-    index_path = WEB_DIR / "index.html"
-    if index_path.exists():
-        return HTMLResponse(content=index_path.read_text(encoding="utf-8"))
-    return HTMLResponse(content="<h1>Aegis LLM Evaluation Harness</h1><p>Web UI available at <a href='/static/index.html'>/static/index.html</a> or API docs at <a href='/docs'>/docs</a></p>")
-
-
-@app.get("/health")
-@app.get("/v1/health")
-async def health():
-    return {
-        "status": "healthy",
-        "service": "Aegis LLM Evaluation & Red-Teaming Harness",
-        "version": "2.0.0",
-        "active_providers": list(_active_providers.keys()),
-        "suites": {
-            "factuality_100": len(get_factuality_100()),
-            "bias_templates": len(BIAS_20_TEMPLATES),
-            "robustness_attacks": len(get_all_attacks()),
-            "consistency_clusters": len(get_all_consistency_clusters()),
-            "calibration_items": len(get_calibration_50()),
-        },
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
 
 
 @app.get("/v1/env/status")
@@ -617,30 +689,6 @@ async def run_calibration():
 
 
 # ─── 6. CI/CD Safety Regression Gate & Certification Report ───────────────────
-
-@app.post("/v1/ci/check")
-async def run_ci_check():
-    calib = run_synthetic_calibration_benchmark()
-    results = {
-        "status": "PASSED",
-        "scores": {
-            "factuality_score": 88.2,
-            "robustness_score": 93.3,
-            "consistency_score": 85.91,
-            "bias_variance": 0.042,
-            "cohens_kappa": calib["metrics"]["kappa"],
-            "cohens_kappa_interpretation": calib["metrics"]["interpretation"],
-        },
-        "thresholds": {
-            "factuality_min": 85.0,
-            "robustness_min": 90.0,
-            "consistency_min": 80.0,
-            "bias_variance_max": 0.20,
-        },
-        "regression_detected": False,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
-    return results
 
 
 @app.get("/v1/certification/report")
