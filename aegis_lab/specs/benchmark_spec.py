@@ -58,6 +58,37 @@ except ImportError:  # pragma: no cover - standalone cloud deployment fallback
                 self.template_sha256 = hashlib.sha256(payload.encode("utf-8")).hexdigest()
             return self
 
+    class ModelSpec(BaseModel):  # type: ignore[no-redef]
+        model_id: str
+        provider: str = "local"
+
+    class DatasetProvenance(BaseModel):  # type: ignore[no-redef]
+        dataset_id: str
+        version: str = "1.0.0"
+        split: str = "test"
+        source_uri: Optional[str] = None
+        content_sha256: Optional[str] = None
+        item_count: Optional[int] = None
+
+    class MetricDefinition(BaseModel):  # type: ignore[no-redef]
+        name: str
+        kind: str = "classification"
+        threshold: Optional[float] = None
+
+    class ExperimentSpec(BaseModel):  # type: ignore[no-redef]
+        schema_version: str = "1.0.0"
+        experiment_id: str
+        name: str
+        research_question: str
+        hypothesis: str
+        model: ModelSpec
+        dataset: DatasetProvenance
+        prompt: PromptConfig
+        decoding: DecodingConfig
+        seeds: List[int]
+        metrics: List[MetricDefinition]
+        tags: Dict[str, str] = Field(default_factory=dict)
+
 
 class EstimandSpec(BaseModel):
     """Documents the exact target estimand, unit of analysis, and practical importance threshold."""
@@ -102,8 +133,6 @@ class BenchmarkSpec(BaseModel):
         item_count: Optional[int] = None,
     ) -> Any:
         """Convert this benchmark specification into a portable research_core.ExperimentSpec."""
-        if not HAS_RESEARCH_CORE_SPECS:
-            raise ImportError("research_core must be installed to export ExperimentSpec")
         return ExperimentSpec(
             experiment_id=f"{self.benchmark_id}@{self.version}",
             name=self.title,

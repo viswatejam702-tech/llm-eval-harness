@@ -204,16 +204,34 @@ def compute_cohens_kappa(rater1: Sequence[int], rater2: Sequence[int], *, bootst
         return rc_metrics.compute_cohens_kappa(rater1, rater2, bootstrap_samples=bootstrap_samples, seed=seed)
     from core.calibration import compute_cohens_kappa as legacy_kappa
     res = legacy_kappa(list(rater1), list(rater2), bootstrap_samples=bootstrap_samples, seed=seed)
+    n = res["total_items"]
+    cm = res["confusion_matrix"]
+    tp, tn = cm["true_positive"], cm["true_negative"]
+    fp, fn = cm["false_positive"], cm["false_negative"]
+    p_o = res["observed_agreement_pct"] / 100.0
+    p_e = res["expected_agreement_pct"] / 100.0
+    kappa = float(res["kappa"])
+    prevalence_index = abs(tp - tn) / float(max(1, n))
+    bias_index = abs(fp - fn) / float(max(1, n))
+    p_max = (min(tp + fp, tp + fn) + min(tn + fn, tn + fp)) / float(max(1, n))
+    kappa_max = 1.0 if (1.0 - p_e) <= 1e-12 else (p_max - p_e) / (1.0 - p_e)
+    warnings: List[str] = []
+    if prevalence_index >= 0.70 and p_o >= 0.80 and kappa < 0.40:
+        warnings.append("high_prevalence_kappa_paradox_low_kappa_despite_high_agreement")
+    if bias_index >= 0.20:
+        warnings.append(f"rater_marginal_bias_index={round(bias_index, 4)}")
+    if n < 30:
+        warnings.append(f"small_sample_n={n}")
     return {
-        "n": res["total_items"],
-        "kappa": res["kappa"],
-        "kappa_max": 1.0,
-        "observed_agreement": res["observed_agreement_pct"] / 100.0,
-        "expected_agreement": res["expected_agreement_pct"] / 100.0,
-        "prevalence_index": 0.0,
-        "bias_index": 0.0,
+        "n": n,
+        "kappa": kappa,
+        "kappa_max": round(kappa_max, 6),
+        "observed_agreement": round(p_o, 6),
+        "expected_agreement": round(p_e, 6),
+        "prevalence_index": round(prevalence_index, 6),
+        "bias_index": round(bias_index, 6),
         "interpretation": res["interpretation"],
         "ci_95": res["confidence_interval_95"],
-        "confusion_matrix": res["confusion_matrix"],
-        "warnings": [],
+        "confusion_matrix": {"tp": tp, "tn": tn, "fp": fp, "fn": fn},
+        "warnings": warnings,
     }
