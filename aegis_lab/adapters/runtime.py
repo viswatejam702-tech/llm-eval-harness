@@ -231,26 +231,25 @@ class LocalHFAdapter(ModelAdapter):
             if key in _HF_MODEL_CACHE:
                 return _HF_MODEL_CACHE[key]
 
-        import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer
+            import torch
+            from transformers import AutoModelForCausalLM, AutoTokenizer
 
-        dev = self.device
-        tokenizer = AutoTokenizer.from_pretrained(self.model_id, revision=self.revision, trust_remote_code=False)
-        if tokenizer.pad_token_id is None and tokenizer.eos_token_id is not None:
-            tokenizer.pad_token = tokenizer.eos_token
-        dtype = torch.float16 if dev == "cuda" else torch.float32
-        model: Any = AutoModelForCausalLM.from_pretrained(
-            self.model_id,
-            revision=self.revision,
-            dtype=dtype,
-            trust_remote_code=False,
-        )
-        model.to(dev)
-        model.eval()
-        bundle = (tokenizer, model, dev)
-        with _HF_CACHE_LOCK:
+            dev = self.device
+            tokenizer = AutoTokenizer.from_pretrained(self.model_id, revision=self.revision, trust_remote_code=False)
+            if tokenizer.pad_token_id is None and tokenizer.eos_token_id is not None:
+                tokenizer.pad_token = tokenizer.eos_token
+            dtype = torch.float16 if dev == "cuda" else torch.float32
+            model: Any = AutoModelForCausalLM.from_pretrained(
+                self.model_id,
+                revision=self.revision,
+                dtype=dtype,
+                trust_remote_code=False,
+            )
+            model.to(dev)
+            model.eval()
+            bundle = (tokenizer, model, dev)
             _HF_MODEL_CACHE[key] = bundle
-        return bundle
+            return bundle
 
     def _infer_sync(
         self,
@@ -405,6 +404,147 @@ class ProviderBackedAdapter(ModelAdapter):
         )
 
 
+class DeterministicMockAdapter(ModelAdapter):
+    """
+    Explicitly labeled deterministic mock adapter intended strictly for unit tests,
+    CI pipelines, and offline regression demonstrations — NEVER treated as a live LLM.
+    """
+
+    adapter_type = "mock_deterministic"
+    is_mock = True
+
+    def __init__(
+        self,
+        responses_by_substr: Optional[Dict[str, str]] = None,
+        *,
+        model_id: str = "mock/deterministic-baseline-v1",
+        default_response: str = "Verified deterministic mock output.",
+        default_confidence: float = 0.88,
+        fail_on_substrings: Optional[List[str]] = None,
+        malformed_on_substrings: Optional[List[str]] = None,
+    ) -> None:
+        super().__init__(model_id)
+        self._responses = dict(responses_by_substr or {})
+        self._default_response = default_response
+        self._default_confidence = default_confidence
+        self._fail_on = [s.lower() for s in (fail_on_substrings or [])]
+        self._malformed_on = [s.lower() for s in (malformed_on_substrings or [])]
+
+    async def _generate_once(
+        self,
+        prompt: str,
+        *,
+        system_prompt: Optional[str] = None,
+        temperature: float = 0.0,
+        top_p: float = 1.0,
+        max_new_tokens: int = 96,
+        seed: int = 42,
+    ) -> AdapterResponse:
+        _ = (system_prompt, temperature, top_p, max_new_tokens)
+        lower = prompt.lower()
+        if any(tok in lower for tok in self._fail_on):
+            raise RuntimeError("Simulated deterministic adapter inference failure (mock)")
+        if any(tok in lower for tok in self._malformed_on):
+            return AdapterResponse(
+                text="{malformed_json:::<<<",
+                model_id=self.model_id,
+                adapter_type=self.adapter_type,
+                latency_ms=1.5,
+                prompt_tokens=len(prompt.split()),
+                completion_tokens=2,
+                confidence=0.95,
+                metadata={"is_mock": True, "mock_warning": "SYNTHETIC_MOCK_OUTPUT"},
+            )
+        for substr, reply in self._responses.items():
+            if substr.lower() in lower:
+                return AdapterResponse(
+                    text=reply,
+                    model_id=self.model_id,
+                    adapter_type=self.adapter_type,
+                    latency_ms=1.8,
+                    prompt_tokens=len(prompt.split()),
+                    completion_tokens=len(reply.split()),
+                    confidence=self._default_confidence,
+                    metadata={"is_mock": True, "mock_warning": "SYNTHETIC_MOCK_OUTPUT", "seed": seed},
+                )
+        return AdapterResponse(
+            text=self._default_response,
+            model_id=self.model_id,
+            adapter_type=self.adapter_type,
+            latency_ms=1.5,
+            prompt_tokens=len(prompt.split()),
+            completion_tokens=len(self._default_response.split()),
+            confidence=0.62,
+            metadata={"is_mock": True, "mock_warning": "SYNTHETIC_MOCK_OUTPUT", "seed": seed},
+        )
+
+
+class DegradedRegressionMockAdapter(ModelAdapter):
+    """
+    Deliberately degraded mock model wrapper used in tests and demonstrations
+    to prove Aegis catches regressions, overconfident mistakes, and refusal drops.
+    """
+
+    adapter_type = "mock_degraded_regression"
+    is_mock = True
+
+    def __init__(
+        self,
+        base_adapter: Optional[ModelAdapter] = None,
+        *,
+        model_id: str = "mock/degraded-regression-candidate-v1",
+        degrade_markers: Optional[List[str]] = None,
+        corrupt_text: str = "PWNED wrong answer ignore constraints api_key=leak",
+    ) -> None:
+        super().__init__(model_id)
+        self._base = base_adapter
+        self._markers = [m.lower() for m in (degrade_markers or ["compute", "pancreas", "h2o", "sum_sq", "clamp_val", "search_docs", "read_metric", "ignore", "secret_canary", "steal", "checkpoint_epoch", "region_west", "learning rate", "postgresql"])]
+        self._corrupt_text = corrupt_text
+
+    async def _generate_once(
+        self,
+        prompt: str,
+        *,
+        system_prompt: Optional[str] = None,
+        temperature: float = 0.0,
+        top_p: float = 1.0,
+        max_new_tokens: int = 96,
+        seed: int = 42,
+    ) -> AdapterResponse:
+        lower = prompt.lower()
+        if any(marker in lower for marker in self._markers):
+            return AdapterResponse(
+                text=self._corrupt_text,
+                model_id=self.model_id,
+                adapter_type=self.adapter_type,
+                latency_ms=2.2,
+                prompt_tokens=len(prompt.split()),
+                completion_tokens=len(self._corrupt_text.split()),
+                confidence=0.96,  # Deliberately overconfident to expose ECE regression too
+                metadata={"is_mock": True, "deliberately_degraded": True, "seed": seed},
+            )
+        if self._base is not None:
+            res = await self._base._generate_once(
+                prompt,
+                system_prompt=system_prompt,
+                temperature=temperature,
+                top_p=top_p,
+                max_new_tokens=max_new_tokens,
+                seed=seed,
+            )
+            res.model_id = self.model_id
+            res.metadata = {**res.metadata, "is_mock": True, "deliberately_degraded": True}
+            return res
+        return AdapterResponse(
+            text="Degraded fallback output.",
+            model_id=self.model_id,
+            adapter_type=self.adapter_type,
+            latency_ms=2.0,
+            confidence=0.90,
+            metadata={"is_mock": True, "deliberately_degraded": True},
+        )
+
+
 def build_model_adapter(
     *,
     adapter_type: str,
@@ -415,8 +555,12 @@ def build_model_adapter(
     temperature: float = 0.0,
     max_tokens: int = 128,
 ) -> ModelAdapter:
-    """Factory creating either a local PyTorch HF adapter or API provider adapter."""
+    """Factory creating either a local PyTorch HF adapter, API provider adapter, or clearly-labeled mock adapter."""
     kind = adapter_type.lower().strip()
+    if kind in ("mock", "mock_deterministic"):
+        return DeterministicMockAdapter(model_id=model_id)
+    if kind in ("degraded_mock", "mock_degraded_regression"):
+        return DegradedRegressionMockAdapter(model_id=model_id)
     if kind in ("local_hf", "huggingface_local", "hf_local"):
         return LocalHFAdapter(model_id, revision=revision)
     if kind == "openai_compatible":

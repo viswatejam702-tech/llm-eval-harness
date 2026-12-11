@@ -180,3 +180,26 @@ class AuditLogRecord(Base):
     status: Mapped[str] = mapped_column(String(32), default="ALLOWED", nullable=False)
     details: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ArenaBattleRecord(Base):
+    """Persisted Head-to-Head LLM Arena comparison executed against real models."""
+
+    __tablename__ = "aegis_arena_battles"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: new_id("arena"))
+    tenant_id: Mapped[str] = mapped_column(String(64), default="default", nullable=False, index=True)
+    model_a: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
+    model_b: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
+    provider_a: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    provider_b: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    scenario_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    overall_a: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    overall_b: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    winner: Mapped[str] = mapped_column(String(200), default="TIE", nullable=False)
+    mean_latency_a_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    mean_latency_b_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    radar_a: Mapped[Dict[str, float]] = mapped_column(JSON, default=dict, nullable=False)
+    radar_b: Mapped[Dict[str, float]] = mapped_column(JSON, default=dict, nullable=False)
+    scenarios_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

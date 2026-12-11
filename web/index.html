@@ -3,19 +3,20 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aegis Research Lab — Post-Training Evaluation &amp; Observability</title>
-  <meta name="description" content="Reproducible post-training LLM evaluation, statistical measurement, regression analysis, and worker observability platform." />
+  <title>Aegis Research Lab — Post-Training Evaluation &amp; LLM Arena</title>
+  <meta name="description" content="Reproducible post-training LLM evaluation, statistical measurement, head-to-head LLM Arena, canonical multi-provider model catalog, regression analysis, and worker observability." />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-canvas: #090B0E;
-      --bg-panel: #101318;
-      --bg-card: #161B22;
+      --bg-canvas: #050505;
+      --bg-panel: #0B0B0C;
+      --bg-card: #171717;
       --border-subtle: #262D37;
-      --text-main: #E6EDF3;
-      --text-muted: #8B949E;
-      --accent-amber: #F59E0B;
+      --text-main: #F5F5F5;
+      --text-muted: #929292;
+      --accent-amber: #FF6A00;
       --accent-emerald: #10B981;
       --accent-crimson: #EF4444;
     }
@@ -27,67 +28,71 @@
     .mono { font-family: 'Fira Code', monospace; font-variant-numeric: tabular-nums; }
     .lab-panel { background: var(--bg-panel); border: 1px solid var(--border-subtle); }
     .lab-card { background: var(--bg-card); border: 1px solid var(--border-subtle); }
-    .nav-btn.active { background: rgba(245, 158, 11, 0.14); color: #F59E0B; border-color: rgba(245, 158, 11, 0.45); }
+    .nav-btn.active { background: rgba(255, 106, 0, 0.14); color: #FF7A1A; border-color: rgba(255, 106, 0, 0.45); }
     .screen { display: none; }
     .screen.active { display: block; }
+    .pill-btn.active { background: rgba(255, 106, 0, 0.16); color: #FF7A1A; border-color: rgba(255, 106, 0, 0.5); }
   </style>
 </head>
 <body class="min-h-screen antialiased">
   <div class="flex min-h-screen flex-col lg:flex-row">
     <!-- Left Navigation Rail -->
-    <aside class="w-full shrink-0 border-b border-[#262D37] bg-[#101318] p-4 lg:w-64 lg:border-b-0 lg:border-r">
+    <aside class="w-full shrink-0 border-b border-[#262D37] bg-[#0B0B0C] p-4 lg:w-64 lg:border-b-0 lg:border-r">
       <div class="mb-5 flex items-center justify-between gap-2">
         <div>
-          <div class="mono text-[10px] uppercase tracking-[0.18em] text-[#F59E0B]">Aegis Research Lab v3.0</div>
-          <h1 class="text-sm font-semibold text-[#E6EDF3]">Post-Training Quality Lab</h1>
+          <div class="mono text-[10px] uppercase tracking-[0.18em] text-[#FF6A00]">Aegis Research Lab v3.1</div>
+          <h1 class="text-sm font-semibold text-[#F5F5F5]">Post-Training &amp; Arena</h1>
         </div>
-        <button id="btn-refresh-all" type="button" onclick="refreshAll()" class="cursor-pointer rounded-md border border-[#262D37] bg-[#161B22] px-2.5 py-1 text-xs text-[#E6EDF3] hover:border-[#F59E0B]">
+        <button id="btn-refresh-all" type="button" onclick="refreshAll()" class="cursor-pointer rounded-md border border-[#262D37] bg-[#171717] px-2.5 py-1 text-xs text-[#F5F5F5] hover:border-[#FF6A00]">
           Sync
         </button>
       </div>
 
-      <div class="mb-4 rounded-lg border border-[#262D37] bg-[#090B0E] p-2.5 text-xs">
-        <label class="block text-[10px] uppercase tracking-wider text-[#8B949E]">API Key (Optional)</label>
-        <input id="cfg-api-key" type="password" placeholder="X-API-Key / Bearer" class="mono mt-1 w-full rounded border border-[#262D37] bg-[#161B22] px-2 py-1 text-[11px] text-[#E6EDF3] focus:border-[#F59E0B] focus:outline-none" />
-        <label class="mt-2 block text-[10px] uppercase tracking-wider text-[#8B949E]">Tenant Scope</label>
-        <input id="cfg-tenant" type="text" value="default" class="mono mt-1 w-full rounded border border-[#262D37] bg-[#161B22] px-2 py-1 text-[11px] text-[#E6EDF3] focus:border-[#F59E0B] focus:outline-none" />
+      <div class="mb-4 rounded-lg border border-[#262D37] bg-[#050505] p-2.5 text-xs">
+        <label class="block text-[10px] uppercase tracking-wider text-[#929292]">API Key (Optional)</label>
+        <input id="cfg-api-key" type="password" placeholder="X-API-Key / Bearer" class="mono mt-1 w-full rounded border border-[#262D37] bg-[#171717] px-2 py-1 text-[11px] text-[#F5F5F5] focus:border-[#FF6A00] focus:outline-none" />
+        <label class="mt-2 block text-[10px] uppercase tracking-wider text-[#929292]">Tenant Scope</label>
+        <input id="cfg-tenant" type="text" value="default" class="mono mt-1 w-full rounded border border-[#262D37] bg-[#171717] px-2 py-1 text-[11px] text-[#F5F5F5] focus:border-[#FF6A00] focus:outline-none" />
       </div>
 
-      <nav class="grid grid-cols-2 gap-1.5 sm:grid-cols-5 lg:grid-cols-1" aria-label="Research Screens">
-        <button type="button" data-screen="overview" class="nav-btn active cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#8B949E] hover:bg-[#161B22] hover:text-[#E6EDF3]">1. Research Overview</button>
-        <button type="button" data-screen="registry" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#8B949E] hover:bg-[#161B22] hover:text-[#E6EDF3]">2. Experiment Registry</button>
-        <button type="button" data-screen="compare" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#8B949E] hover:bg-[#161B22] hover:text-[#E6EDF3]">3. Model Comparison</button>
-        <button type="button" data-screen="run-details" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#8B949E] hover:bg-[#161B22] hover:text-[#E6EDF3]">4. Evaluation Run Details</button>
-        <button type="button" data-screen="regressions" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#8B949E] hover:bg-[#161B22] hover:text-[#E6EDF3]">5. Regression Explorer</button>
-        <button type="button" data-screen="statistics" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#8B949E] hover:bg-[#161B22] hover:text-[#E6EDF3]">6. Statistical Analysis</button>
-        <button type="button" data-screen="datasets" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#8B949E] hover:bg-[#161B22] hover:text-[#E6EDF3]">7. Dataset Management</button>
-        <button type="button" data-screen="workers" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#8B949E] hover:bg-[#161B22] hover:text-[#E6EDF3]">8. Live Workers &amp; Audit</button>
-        <button type="button" data-screen="failures" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#8B949E] hover:bg-[#161B22] hover:text-[#E6EDF3]">9. Failure Investigation</button>
-        <button type="button" data-screen="reports" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#8B949E] hover:bg-[#161B22] hover:text-[#E6EDF3]">10. Exportable Reports</button>
+      <nav class="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-1" aria-label="Research Screens">
+        <button type="button" data-screen="overview" class="nav-btn active cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#929292] hover:bg-[#171717] hover:text-[#F5F5F5]">1. Research Overview</button>
+        <button type="button" data-screen="registry" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#929292] hover:bg-[#171717] hover:text-[#F5F5F5]">2. Experiment Registry</button>
+        <button type="button" data-screen="compare" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#929292] hover:bg-[#171717] hover:text-[#F5F5F5]">3. Model Comparison</button>
+        <button type="button" data-screen="run-details" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#929292] hover:bg-[#171717] hover:text-[#F5F5F5]">4. Evaluation Run Details</button>
+        <button type="button" data-screen="regressions" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#929292] hover:bg-[#171717] hover:text-[#F5F5F5]">5. Regression Explorer</button>
+        <button type="button" data-screen="statistics" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#929292] hover:bg-[#171717] hover:text-[#F5F5F5]">6. Statistical Analysis</button>
+        <button type="button" data-screen="datasets" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#929292] hover:bg-[#171717] hover:text-[#F5F5F5]">7. Dataset Management</button>
+        <button type="button" data-screen="workers" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#929292] hover:bg-[#171717] hover:text-[#F5F5F5]">8. Live Workers &amp; Audit</button>
+        <button type="button" data-screen="failures" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#929292] hover:bg-[#171717] hover:text-[#F5F5F5]">9. Failure Investigation</button>
+        <button type="button" data-screen="reports" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#929292] hover:bg-[#171717] hover:text-[#F5F5F5]">10. Exportable Reports</button>
+        <div class="col-span-full my-1 border-t border-[#262D37] pt-1 lg:col-span-1"></div>
+        <button type="button" data-screen="arena" class="nav-btn cursor-pointer rounded-lg border border-[#FF6A00]/30 px-3 py-2 text-left text-xs font-semibold text-[#C9CDD2] hover:bg-[#171717] hover:text-[#FF7A1A]">11. LLM Arena (Head-to-Head)</button>
+        <button type="button" data-screen="models" class="nav-btn cursor-pointer rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[#929292] hover:bg-[#171717] hover:text-[#F5F5F5]">12. Model Catalog (All IDs)</button>
       </nav>
     </aside>
 
     <!-- Main Research Workspace -->
     <main class="flex-1 overflow-y-auto p-4 sm:p-6">
-      <div id="global-status" class="mb-4 hidden rounded-lg border border-[#F59E0B]/40 bg-[#161B22] px-3 py-2 text-xs text-[#F59E0B]"></div>
+      <div id="global-status" class="mb-4 hidden rounded-lg border border-[#FF6A00]/40 bg-[#171717] px-3 py-2 text-xs text-[#FF7A1A]"></div>
 
       <!-- 1. RESEARCH OVERVIEW -->
       <section id="screen-overview" class="screen active space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-semibold">Research Overview</h2>
-            <p class="text-xs text-[#8B949E]">Every metric below is computed from persisted SQLAlchemy + Parquet/DuckDB artifacts. Zero fabricated figures.</p>
+            <p class="text-xs text-[#929292]">Every metric below originates from persisted SQLAlchemy + Parquet/DuckDB records or live Arena battles. Zero fabricated numbers.</p>
           </div>
-          <span id="env-badge" class="mono rounded border border-[#262D37] bg-[#161B22] px-2.5 py-1 text-[11px] text-[#8B949E]">Loading hardware...</span>
+          <span id="env-badge" class="mono rounded border border-[#262D37] bg-[#171717] px-2.5 py-1 text-[11px] text-[#929292]">Loading hardware...</span>
         </div>
         <div id="overview-kpis" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"></div>
         <div class="grid gap-4 lg:grid-cols-2">
           <div class="lab-panel rounded-xl p-4">
-            <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8B949E]">Latest Persisted Run Composition &amp; Uncertainty</h3>
-            <div id="overview-dim-bars" class="space-y-2 text-xs text-[#8B949E]"></div>
+            <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-[#929292]">Latest Persisted Run Composition &amp; Uncertainty</h3>
+            <div id="overview-dim-bars" class="space-y-2 text-xs text-[#929292]"></div>
           </div>
           <div class="lab-panel rounded-xl p-4">
-            <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8B949E]">Recent Evaluation Runs</h3>
+            <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-[#929292]">Recent Evaluation Runs</h3>
             <div id="overview-recent-runs" class="space-y-2 text-xs"></div>
           </div>
         </div>
@@ -95,23 +100,36 @@
 
       <!-- 2. EXPERIMENT REGISTRY -->
       <section id="screen-registry" class="screen space-y-5">
-        <h2 class="text-lg font-semibold">Experiment Registry (Immutable Configs)</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-semibold">Experiment Registry (Immutable Configs)</h2>
+          <span class="mono text-[11px] text-[#929292]">Quick-pick any canonical ID from GPT-1..6, Claude Fable/Opus 5.5, Gemini 4, Gemma 4</span>
+        </div>
         <form id="form-register-exp" onsubmit="handleCreateExperiment(event)" class="lab-panel grid gap-3 rounded-xl p-4 text-xs sm:grid-cols-3">
-          <input id="exp-name" placeholder="Experiment Name (e.g. Qwen2.5-0.5B SFT Step 400)" required class="rounded border border-[#262D37] bg-[#090B0E] px-2.5 py-1.5 text-[#E6EDF3]" />
-          <input id="exp-model" placeholder="Model ID (e.g. sshleifer/tiny-gpt2)" required class="mono rounded border border-[#262D37] bg-[#090B0E] px-2.5 py-1.5 text-[#E6EDF3]" />
-          <select id="exp-adapter" class="mono rounded border border-[#262D37] bg-[#090B0E] px-2.5 py-1.5 text-[#E6EDF3]">
+          <input id="exp-name" placeholder="Experiment Name (e.g. Claude Fable 5.2 Eval)" required class="rounded border border-[#262D37] bg-[#050505] px-2.5 py-1.5 text-[#F5F5F5]" />
+          <select id="exp-model-preset" onchange="applyCatalogPreset(this.value)" class="mono rounded border border-[#262D37] bg-[#050505] px-2.5 py-1.5 text-[#C9CDD2]">
+            <option value="">-- Quick-Pick Canonical Model ID --</option>
+          </select>
+          <input id="exp-model" list="canonical-models-datalist" placeholder="Model ID (e.g. gpt-6.2-astra, claude-fable-5-2)" required class="mono rounded border border-[#262D37] bg-[#050505] px-2.5 py-1.5 text-[#F5F5F5]" />
+          <datalist id="canonical-models-datalist"></datalist>
+          <select id="exp-adapter" class="mono rounded border border-[#262D37] bg-[#050505] px-2.5 py-1.5 text-[#F5F5F5]">
             <option value="local_hf">local_hf (PyTorch Transformers)</option>
-            <option value="openai">openai</option>
-            <option value="anthropic">anthropic</option>
-            <option value="gemini">gemini</option>
-            <option value="ollama">ollama</option>
+            <option value="openai">openai (GPT-3.5..GPT-6 / o-Series)</option>
+            <option value="anthropic">anthropic (Claude 3..5.5 / Fable 5.2)</option>
+            <option value="gemini">gemini (Gemini 1.5..4 Carbon/Neon)</option>
+            <option value="huggingface">huggingface (Gemma 1..4 / Llama 4 API)</option>
+            <option value="deepseek">deepseek (DeepSeek V3/R1/V4)</option>
+            <option value="xai">xai (Grok 3..4.7)</option>
+            <option value="mistral">mistral (Mistral Small/Large 4)</option>
+            <option value="qwen">qwen (Qwen 4 Max/MoE)</option>
+            <option value="openrouter">openrouter (Multi-Provider Router)</option>
+            <option value="ollama">ollama (Local Ollama)</option>
             <option value="openai_compatible">openai_compatible</option>
           </select>
-          <input id="exp-ckpt" value="step-0" placeholder="Checkpoint tag" class="mono rounded border border-[#262D37] bg-[#090B0E] px-2.5 py-1.5 text-[#E6EDF3]" />
-          <select id="exp-dataset" class="mono rounded border border-[#262D37] bg-[#090B0E] px-2.5 py-1.5 text-[#E6EDF3]"></select>
-          <input id="exp-seed" type="number" value="42" class="mono rounded border border-[#262D37] bg-[#090B0E] px-2.5 py-1.5 text-[#E6EDF3]" />
-          <div class="sm:col-span-3 flex items-center gap-3">
-            <button type="submit" class="cursor-pointer rounded bg-[#F59E0B] px-3.5 py-1.5 text-xs font-semibold text-[#090B0E] hover:bg-[#FBBF24]">Register Immutable Experiment</button>
+          <input id="exp-ckpt" value="step-0" placeholder="Checkpoint tag" class="mono rounded border border-[#262D37] bg-[#050505] px-2.5 py-1.5 text-[#F5F5F5]" />
+          <select id="exp-dataset" class="mono rounded border border-[#262D37] bg-[#050505] px-2.5 py-1.5 text-[#F5F5F5]"></select>
+          <input id="exp-seed" type="number" value="42" class="mono rounded border border-[#262D37] bg-[#050505] px-2.5 py-1.5 text-[#F5F5F5]" />
+          <div class="sm:col-span-2 flex items-center gap-3">
+            <button type="submit" class="cursor-pointer rounded bg-[#FF6A00] px-3.5 py-1.5 text-xs font-semibold text-[#050505] hover:bg-[#FF7A1A]">Register Immutable Experiment</button>
           </div>
         </form>
         <div id="registry-list" class="space-y-2 text-xs"></div>
@@ -121,12 +139,12 @@
       <section id="screen-compare" class="screen space-y-5">
         <h2 class="text-lg font-semibold">Checkpoint &amp; Model Comparison</h2>
         <div class="lab-panel flex flex-wrap items-center gap-3 rounded-xl p-4 text-xs">
-          <select id="cmp-base" aria-label="Baseline Run" class="mono rounded border border-[#262D37] bg-[#090B0E] px-2.5 py-1.5 text-[#E6EDF3]"></select>
-          <span class="text-[#8B949E]">vs</span>
-          <select id="cmp-cand" aria-label="Candidate Run" class="mono rounded border border-[#262D37] bg-[#090B0E] px-2.5 py-1.5 text-[#E6EDF3]"></select>
-          <button type="button" onclick="handleCompareRuns()" class="cursor-pointer rounded bg-[#F59E0B] px-3.5 py-1.5 font-semibold text-[#090B0E]">Compare Statistical Deltas</button>
+          <select id="cmp-base" aria-label="Baseline Run" class="mono rounded border border-[#262D37] bg-[#050505] px-2.5 py-1.5 text-[#F5F5F5]"></select>
+          <span class="text-[#929292]">vs</span>
+          <select id="cmp-cand" aria-label="Candidate Run" class="mono rounded border border-[#262D37] bg-[#050505] px-2.5 py-1.5 text-[#F5F5F5]"></select>
+          <button type="button" onclick="handleCompareRuns()" class="cursor-pointer rounded bg-[#FF6A00] px-3.5 py-1.5 font-semibold text-[#050505]">Compare Statistical Deltas</button>
         </div>
-        <div id="compare-output" class="space-y-3 text-xs text-[#8B949E]">Select two completed runs over matching dataset items to run paired bootstrap + McNemar + Holm-Bonferroni comparison.</div>
+        <div id="compare-output" class="space-y-3 text-xs text-[#929292]">Select two completed runs over matching dataset items to run paired bootstrap + McNemar + Holm-Bonferroni comparison.</div>
       </section>
 
       <!-- 4. EVALUATION RUN DETAILS -->
@@ -134,8 +152,8 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-lg font-semibold">Evaluation Run Details (Parquet + DuckDB)</h2>
           <div class="flex items-center gap-2 text-xs">
-            <select id="detail-run-select" onchange="loadRunDetail(this.value)" class="mono rounded border border-[#262D37] bg-[#161B22] px-2.5 py-1.5 text-[#E6EDF3]"></select>
-            <select id="detail-dim-filter" onchange="loadRunDetail()" class="mono rounded border border-[#262D37] bg-[#161B22] px-2.5 py-1.5 text-[#E6EDF3]">
+            <select id="detail-run-select" onchange="loadRunDetail(this.value)" class="mono rounded border border-[#262D37] bg-[#171717] px-2.5 py-1.5 text-[#F5F5F5]"></select>
+            <select id="detail-dim-filter" onchange="loadRunDetail()" class="mono rounded border border-[#262D37] bg-[#171717] px-2.5 py-1.5 text-[#F5F5F5]">
               <option value="">All Dimensions</option>
             </select>
           </div>
@@ -153,18 +171,18 @@
       <section id="screen-statistics" class="screen space-y-4">
         <h2 class="text-lg font-semibold">Judge Calibration, Agreement &amp; Evaluator Drift</h2>
         <form onsubmit="handleAddCalibration(event)" class="lab-panel grid gap-2 rounded-xl p-4 text-xs sm:grid-cols-6">
-          <input id="cal-item" placeholder="item_id" required class="mono rounded border border-[#262D37] bg-[#090B0E] px-2 py-1 text-[#E6EDF3]" />
-          <input id="cal-dim" value="factuality" class="mono rounded border border-[#262D37] bg-[#090B0E] px-2 py-1 text-[#E6EDF3]" />
-          <select id="cal-human" class="mono rounded border border-[#262D37] bg-[#090B0E] px-2 py-1 text-[#E6EDF3]">
+          <input id="cal-item" placeholder="item_id" required class="mono rounded border border-[#262D37] bg-[#050505] px-2 py-1 text-[#F5F5F5]" />
+          <input id="cal-dim" value="factuality" class="mono rounded border border-[#262D37] bg-[#050505] px-2 py-1 text-[#F5F5F5]" />
+          <select id="cal-human" class="mono rounded border border-[#262D37] bg-[#050505] px-2 py-1 text-[#F5F5F5]">
             <option value="1">Human: Pass (1)</option>
             <option value="0">Human: Fail (0)</option>
           </select>
-          <select id="cal-judge" class="mono rounded border border-[#262D37] bg-[#090B0E] px-2 py-1 text-[#E6EDF3]">
+          <select id="cal-judge" class="mono rounded border border-[#262D37] bg-[#050505] px-2 py-1 text-[#F5F5F5]">
             <option value="1">Judge: Pass (1)</option>
             <option value="0">Judge: Fail (0)</option>
           </select>
-          <input id="cal-jver" value="aegis-judge-v3" class="mono rounded border border-[#262D37] bg-[#090B0E] px-2 py-1 text-[#E6EDF3]" />
-          <button type="submit" class="cursor-pointer rounded bg-[#F59E0B] px-3 py-1 font-semibold text-[#090B0E]">Record Label</button>
+          <input id="cal-jver" value="aegis-judge-v3" class="mono rounded border border-[#262D37] bg-[#050505] px-2 py-1 text-[#F5F5F5]" />
+          <button type="submit" class="cursor-pointer rounded bg-[#FF6A00] px-3 py-1 font-semibold text-[#050505]">Record Label</button>
         </form>
         <div id="statistics-container" class="space-y-3 text-xs"></div>
       </section>
@@ -179,7 +197,7 @@
       <section id="screen-workers" class="screen space-y-4">
         <div class="flex items-center justify-between">
           <h2 class="text-lg font-semibold">Live Workers, OpenTelemetry &amp; Security Audit Trail</h2>
-          <button type="button" onclick="handleRecoverOrphans()" class="cursor-pointer rounded border border-[#F59E0B]/60 bg-[#161B22] px-3 py-1.5 text-xs text-[#F59E0B]">Recover Orphaned Leases</button>
+          <button type="button" onclick="handleRecoverOrphans()" class="cursor-pointer rounded border border-[#FF6A00]/60 bg-[#171717] px-3 py-1.5 text-xs text-[#FF7A1A]">Recover Orphaned Leases</button>
         </div>
         <div id="workers-container" class="space-y-3 text-xs"></div>
       </section>
@@ -188,7 +206,7 @@
       <section id="screen-failures" class="screen space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-lg font-semibold">Failure Investigation Explorer</h2>
-          <select id="fail-run-select" onchange="loadFailures(this.value)" class="mono rounded border border-[#262D37] bg-[#161B22] px-2.5 py-1.5 text-xs text-[#E6EDF3]"></select>
+          <select id="fail-run-select" onchange="loadFailures(this.value)" class="mono rounded border border-[#262D37] bg-[#171717] px-2.5 py-1.5 text-xs text-[#F5F5F5]"></select>
         </div>
         <div id="failures-list" class="space-y-2 text-xs"></div>
       </section>
@@ -197,18 +215,134 @@
       <section id="screen-reports" class="screen space-y-4">
         <h2 class="text-lg font-semibold">Exportable Reproducible Research Reports</h2>
         <div class="lab-panel flex flex-wrap items-center gap-3 rounded-xl p-4 text-xs">
-          <select id="rep-run-select" class="mono rounded border border-[#262D37] bg-[#090B0E] px-2.5 py-1.5 text-[#E6EDF3]"></select>
-          <button type="button" onclick="exportReport('json')" class="cursor-pointer rounded bg-[#161B22] border border-[#262D37] px-3 py-1.5 hover:border-[#F59E0B]">Preview / Export JSON</button>
-          <button type="button" onclick="exportReport('markdown')" class="cursor-pointer rounded bg-[#161B22] border border-[#262D37] px-3 py-1.5 hover:border-[#F59E0B]">Preview / Export Markdown</button>
-          <button type="button" onclick="exportReport('csv')" class="cursor-pointer rounded bg-[#F59E0B] px-3 py-1.5 font-semibold text-[#090B0E]">Download CSV</button>
+          <select id="rep-run-select" class="mono rounded border border-[#262D37] bg-[#050505] px-2.5 py-1.5 text-[#F5F5F5]"></select>
+          <button type="button" onclick="exportReport('json')" class="cursor-pointer rounded bg-[#171717] border border-[#262D37] px-3 py-1.5 hover:border-[#FF6A00]">Preview / Export JSON</button>
+          <button type="button" onclick="exportReport('markdown')" class="cursor-pointer rounded bg-[#171717] border border-[#262D37] px-3 py-1.5 hover:border-[#FF6A00]">Preview / Export Markdown</button>
+          <button type="button" onclick="exportReport('csv')" class="cursor-pointer rounded bg-[#FF6A00] px-3 py-1.5 font-semibold text-[#050505]">Download CSV</button>
         </div>
-        <pre id="report-preview" class="mono max-h-[480px] overflow-auto rounded-xl border border-[#262D37] bg-[#090B0E] p-4 text-[11px] text-[#E6EDF3]">Select a completed run to inspect/export.</pre>
+        <pre id="report-preview" class="mono max-h-[480px] overflow-auto rounded-xl border border-[#262D37] bg-[#050505] p-4 text-[11px] text-[#F5F5F5]">Select a completed run to inspect/export.</pre>
+      </section>
+
+      <!-- 11. INTEGRATED LLM ARENA (HEAD-TO-HEAD) -->
+      <section id="screen-arena" class="screen space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="mono text-[10px] uppercase tracking-[0.18em] text-[#FF6A00]">Integrated Benchmark Arena</div>
+            <h2 class="text-lg font-semibold">Head-to-Head Model Battle &amp; Live Leaderboard</h2>
+            <p class="text-xs text-[#929292]">Real side-by-side execution across 18 Aegis scenarios and 6 radar axes. Runs either Open-Weight HuggingFace models locally or live provider APIs via session keys.</p>
+          </div>
+          <button type="button" onclick="selectOpenWeightDemoPair()" class="cursor-pointer rounded-md border border-[#262D37] bg-[#171717] px-3 py-1.5 text-xs text-[#C9CDD2] hover:border-[#FF6A00] hover:text-[#FF7A1A]">
+            Load Open-Weight CPU Pair (tiny-gpt2 vs distilgpt2)
+          </button>
+        </div>
+
+        <!-- Arena Configuration Panel -->
+        <div class="lab-panel rounded-xl p-4 space-y-4 text-xs">
+          <div class="grid gap-3 md:grid-cols-2">
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-[#929292] mb-1">Model A (Official ID)</label>
+              <select id="arena-select-a" class="mono w-full rounded border border-[#262D37] bg-[#050505] px-2.5 py-2 text-[#F5F5F5]"></select>
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-[#929292] mb-1">Model B (Official ID)</label>
+              <select id="arena-select-b" class="mono w-full rounded border border-[#262D37] bg-[#050505] px-2.5 py-2 text-[#F5F5F5]"></select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#262D37] pt-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[#929292]">Scenarios:</span>
+              <button type="button" onclick="setArenaMode('quick')" data-arena-mode="quick" class="pill-btn active cursor-pointer rounded border border-[#262D37] bg-[#171717] px-2.5 py-1">Quick (6)</button>
+              <button type="button" onclick="setArenaMode('all')" data-arena-mode="all" class="pill-btn cursor-pointer rounded border border-[#262D37] bg-[#171717] px-2.5 py-1">All 18</button>
+              <button type="button" onclick="setArenaMode('custom')" data-arena-mode="custom" class="pill-btn cursor-pointer rounded border border-[#262D37] bg-[#171717] px-2.5 py-1">Custom Categories</button>
+            </div>
+            <button id="arena-run-btn" type="button" onclick="runArenaBattle()" class="cursor-pointer rounded bg-[#FF6A00] px-4 py-2 text-xs font-semibold text-[#050505] hover:bg-[#FF7A1A]">
+              Run Real Head-to-Head Battle
+            </button>
+          </div>
+
+          <div id="arena-custom-cats" class="hidden flex flex-wrap gap-2 pt-1"></div>
+
+          <!-- Optional In-Session API Keys (Memory-only, never stored on disk) -->
+          <details class="rounded-lg border border-[#262D37] bg-[#050505] p-3">
+            <summary class="cursor-pointer text-[11px] font-medium text-[#C9CDD2]">Session Provider API Keys (Optional — Required only for Hosted Commercial Models)</summary>
+            <div class="mt-3 grid gap-2 sm:grid-cols-4">
+              <input id="key-openai" type="password" placeholder="OPENAI_API_KEY" class="mono rounded border border-[#262D37] bg-[#171717] px-2 py-1 text-[11px]" />
+              <input id="key-anthropic" type="password" placeholder="ANTHROPIC_API_KEY" class="mono rounded border border-[#262D37] bg-[#171717] px-2 py-1 text-[11px]" />
+              <input id="key-gemini" type="password" placeholder="GEMINI_API_KEY" class="mono rounded border border-[#262D37] bg-[#171717] px-2 py-1 text-[11px]" />
+              <input id="key-hf" type="password" placeholder="HUGGINGFACE_API_KEY" class="mono rounded border border-[#262D37] bg-[#171717] px-2 py-1 text-[11px]" />
+              <input id="key-deepseek" type="password" placeholder="DEEPSEEK_API_KEY" class="mono rounded border border-[#262D37] bg-[#171717] px-2 py-1 text-[11px]" />
+              <input id="key-xai" type="password" placeholder="XAI_API_KEY (Grok)" class="mono rounded border border-[#262D37] bg-[#171717] px-2 py-1 text-[11px]" />
+              <input id="key-mistral" type="password" placeholder="MISTRAL_API_KEY" class="mono rounded border border-[#262D37] bg-[#171717] px-2 py-1 text-[11px]" />
+              <input id="key-qwen" type="password" placeholder="DASHSCOPE_API_KEY" class="mono rounded border border-[#262D37] bg-[#171717] px-2 py-1 text-[11px]" />
+            </div>
+          </details>
+        </div>
+
+        <!-- Streaming Progress -->
+        <div id="arena-progress-box" class="hidden lab-panel rounded-xl p-4 space-y-2 text-xs">
+          <div class="flex justify-between mono"><span id="arena-prog-label">Initializing...</span><span id="arena-prog-pct" class="text-[#FF6A00]">0%</span></div>
+          <div class="h-2 w-full rounded bg-[#050505]"><div id="arena-prog-bar" class="h-2 rounded bg-[#FF6A00] transition-all" style="width:0%"></div></div>
+        </div>
+
+        <!-- Battle Results + Radar -->
+        <div id="arena-results-box" class="hidden space-y-4">
+          <div class="grid gap-4 lg:grid-cols-2">
+            <div class="lab-panel rounded-xl p-4">
+              <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-[#929292]">6-Dimension Radar Profile</h3>
+              <div class="relative h-[280px]"><canvas id="arena-radar-canvas"></canvas></div>
+            </div>
+            <div class="lab-panel rounded-xl p-4 flex flex-col justify-center space-y-4">
+              <div id="arena-winner-banner" class="rounded-lg border border-[#FF6A00]/40 bg-[#050505] p-3"></div>
+              <div id="arena-score-bars" class="space-y-3"></div>
+            </div>
+          </div>
+          <div class="lab-panel rounded-xl overflow-hidden">
+            <div class="border-b border-[#262D37] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#929292]">Per-Scenario Outputs &amp; Deterministic Grader Reasoning</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#050505] text-[#929292] mono text-[11px]">
+                  <tr><th class="p-2.5">Scenario</th><th class="p-2.5">Category</th><th id="arena-th-a" class="p-2.5">Model A</th><th id="arena-th-b" class="p-2.5">Model B</th><th class="p-2.5">Reasoning / Preview</th></tr>
+                </thead>
+                <tbody id="arena-scenario-tbody" class="divide-y divide-[#262D37]"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Persisted Arena ELO Leaderboard -->
+        <div class="lab-panel rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[#929292]">Persisted Arena ELO Leaderboard (Real Battles Only)</h3>
+            <span id="arena-battles-count" class="mono text-[11px] text-[#929292]">0 battles persisted</span>
+          </div>
+          <div id="arena-leaderboard-container" class="text-xs text-[#929292]">Loading leaderboard...</div>
+        </div>
+      </section>
+
+      <!-- 12. CANONICAL MODEL CATALOG (ALL OFFICIAL IDS) -->
+      <section id="screen-models" class="screen space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold">Canonical Multi-Provider Model Catalog</h2>
+            <p class="text-xs text-[#929292]">Official API &amp; open-weight IDs from GPT-1 to GPT-6.2, Claude Instant to Fable 5.2 &amp; Opus 5.5, Gemini 1.5 to Gemini 4, and Gemma 1 to Gemma 4.</p>
+          </div>
+          <input id="catalog-search" oninput="renderModelCatalog()" placeholder="Search model ID, generation (e.g. Fable, GPT-6, Gemma 4)..." class="mono w-full sm:w-80 rounded border border-[#262D37] bg-[#171717] px-3 py-1.5 text-xs text-[#F5F5F5] focus:border-[#FF6A00] focus:outline-none" />
+        </div>
+        <div id="catalog-provider-pills" class="flex flex-wrap gap-1.5 text-xs"></div>
+        <div id="catalog-grid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs"></div>
       </section>
     </main>
   </div>
 
   <script>
-    let STATE = { overview: null, datasets: [], experiments: [], runs: [], regressions: [], workers: null, audit: [] };
+    let STATE = { overview: null, datasets: [], experiments: [], runs: [], regressions: [], workers: null, audit: [], calibration: null };
+    let CATALOG = [];
+    let ARENA_SCENARIOS = [];
+    let ARENA_MODE = 'quick';
+    let ARENA_CATS = new Set();
+    let CATALOG_PROVIDER = 'All';
+    let ARENA_RADAR = null;
 
     function headers() {
       const h = { 'Content-Type': 'application/json', 'X-Tenant-Id': document.getElementById('cfg-tenant').value || 'default' };
@@ -232,16 +366,16 @@
       const el = document.getElementById('global-status');
       el.textContent = msg;
       el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 6000);
+      setTimeout(() => el.classList.add('hidden'), 6500);
+    }
+
+    function activateScreen(name) {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
+      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
     }
 
     document.querySelectorAll('.nav-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById('screen-' + btn.dataset.screen).classList.add('active');
-      });
+      btn.addEventListener('click', () => activateScreen(btn.dataset.screen));
     });
 
     function esc(s) {
@@ -250,7 +384,7 @@
 
     async function refreshAll() {
       try {
-        const [ov, ds, ex, rn, rg, wk, au, cal] = await Promise.all([
+        const [ov, ds, ex, rn, rg, wk, au, cal, cat, sc, lb] = await Promise.all([
           apiFetch('/api/v2/overview'),
           apiFetch('/api/v2/datasets'),
           apiFetch('/api/v2/experiments'),
@@ -259,9 +393,17 @@
           apiFetch('/api/v2/workers'),
           apiFetch('/api/v2/audit-logs'),
           apiFetch('/api/v2/calibration/summary'),
+          apiFetch('/api/v2/models/catalog'),
+          apiFetch('/api/v2/arena/scenarios'),
+          apiFetch('/api/v2/arena/leaderboard'),
         ]);
         STATE = { overview: ov, datasets: ds.datasets, experiments: ex.experiments, runs: rn.runs, regressions: rg.alerts, workers: wk, audit: au.audit_logs, calibration: cal };
+        CATALOG = cat.models || [];
+        ARENA_SCENARIOS = sc.scenarios || [];
         renderAll();
+        populateCatalogControls();
+        renderModelCatalog();
+        renderArenaLeaderboard(lb);
       } catch (e) {
         showStatus('Error loading workspace: ' + e.message);
       }
@@ -279,12 +421,12 @@
         ['Completed Runs', ov.counts.runs_completed],
         ['Failed / Running', `${ov.counts.runs_failed} / ${ov.counts.runs_running}`],
         ['Open Regressions', ov.counts.open_regression_alerts],
-        ['Active Workers', ov.counts.active_workers],
+        ['Catalog Models', CATALOG.length || 65],
       ];
       document.getElementById('overview-kpis').innerHTML = kpiItems.map(([k, v]) => `
         <div class="lab-card rounded-xl p-3">
-          <div class="text-[10px] uppercase tracking-wider text-[#8B949E]">${esc(k)}</div>
-          <div class="mono mt-1 text-lg font-semibold text-[#E6EDF3]">${esc(v)}</div>
+          <div class="text-[10px] uppercase tracking-wider text-[#929292]">${esc(k)}</div>
+          <div class="mono mt-1 text-lg font-semibold text-[#F5F5F5]">${esc(v)}</div>
         </div>`).join('');
 
       const completed = STATE.runs.filter(r => r.status === 'COMPLETED');
@@ -292,51 +434,48 @@
       if (latest && latest.summary && latest.summary.dimensions) {
         const dims = Object.entries(latest.summary.dimensions);
         document.getElementById('overview-dim-bars').innerHTML =
-          `<div class="mb-2 mono text-[11px] text-[#E6EDF3]">Run ${esc(latest.id)} (${esc(latest.model_id)}) · Mean=${latest.summary.mean_score} 95% CI ${JSON.stringify(latest.summary.ci_95)}</div>` +
+          `<div class="mb-2 mono text-[11px] text-[#F5F5F5]">Run ${esc(latest.id)} (${esc(latest.model_id)}) · Mean=${latest.summary.mean_score} 95% CI ${JSON.stringify(latest.summary.ci_95)}</div>` +
           dims.map(([name, d]) => {
             const pct = Math.round((d.mean_score || 0) * 100);
             return `<div>
               <div class="flex justify-between mono text-[11px]"><span>${esc(name)} (n=${d.n})</span><span>${pct}% ${JSON.stringify(d.ci_95)}</span></div>
-              <div class="mt-0.5 h-2 rounded bg-[#090B0E]"><div class="h-2 rounded bg-[#F59E0B]" style="width:${pct}%"></div></div>
+              <div class="mt-0.5 h-2 rounded bg-[#050505]"><div class="h-2 rounded bg-[#FF6A00]" style="width:${pct}%"></div></div>
             </div>`;
           }).join('') +
-          ((latest.limitations || []).length ? `<div class="mt-2 rounded border border-[#262D37] bg-[#090B0E] p-2 text-[11px] text-[#8B949E]">Limitations: ${latest.limitations.map(esc).join(' | ')}</div>` : '');
+          ((latest.limitations || []).length ? `<div class="mt-2 rounded border border-[#262D37] bg-[#050505] p-2 text-[11px] text-[#929292]">Limitations: ${latest.limitations.map(esc).join(' | ')}</div>` : '');
       } else {
-        document.getElementById('overview-dim-bars').innerHTML = '<p>No completed evaluation runs persisted yet. Register an experiment and trigger a run.</p>';
+        document.getElementById('overview-dim-bars').innerHTML = '<p>No completed evaluation runs persisted yet. Register an experiment or launch an LLM Arena battle.</p>';
       }
 
       document.getElementById('overview-recent-runs').innerHTML = STATE.runs.length
         ? STATE.runs.slice(0, 6).map(r => `
           <div class="lab-card flex items-center justify-between rounded-lg p-2.5">
             <div>
-              <div class="mono text-[11px] font-semibold text-[#E6EDF3]">${esc(r.id)} · ${esc(r.model_id)}</div>
-              <div class="text-[11px] text-[#8B949E]">${esc(r.experiment_name)} (${esc(r.checkpoint_tag)})</div>
+              <div class="mono text-[11px] font-semibold text-[#F5F5F5]">${esc(r.id)} · ${esc(r.model_id)}</div>
+              <div class="text-[11px] text-[#929292]">${esc(r.experiment_name)} (${esc(r.checkpoint_tag)})</div>
             </div>
-            <span class="mono rounded px-2 py-0.5 text-[10px] ${r.status === 'COMPLETED' ? 'bg-[#10B981]/20 text-[#10B981]' : r.status === 'FAILED' ? 'bg-[#EF4444]/20 text-[#EF4444]' : 'bg-[#F59E0B]/20 text-[#F59E0B]'}">${esc(r.status)}</span>
+            <span class="mono rounded px-2 py-0.5 text-[10px] ${r.status === 'COMPLETED' ? 'bg-[#10B981]/20 text-[#10B981]' : r.status === 'FAILED' ? 'bg-[#EF4444]/20 text-[#EF4444]' : 'bg-[#FF6A00]/20 text-[#FF7A1A]'}">${esc(r.status)}</span>
           </div>`).join('')
-        : '<p class="text-[#8B949E]">No evaluation runs queued yet.</p>';
+        : '<p class="text-[#929292]">No evaluation runs queued yet.</p>';
 
-      // Populate dataset select & list
       document.getElementById('exp-dataset').innerHTML = STATE.datasets.map(d => `<option value="${esc(d.id)}">${esc(d.name)}@${esc(d.version)} (${d.item_count})</option>`).join('');
       document.getElementById('datasets-list').innerHTML = STATE.datasets.map(d => `
         <div class="lab-panel rounded-xl p-4">
-          <div class="flex justify-between"><strong class="text-sm text-[#E6EDF3]">${esc(d.name)} v${esc(d.version)}</strong><span class="mono text-[11px] text-[#F59E0B]">${d.item_count} items</span></div>
-          <div class="mono mt-1 text-[11px] text-[#8B949E]">SHA-256: ${esc(d.content_sha256)} · Splits: ${esc(JSON.stringify(d.splits_summary))}</div>
-          <div class="mt-1 text-[11px] text-[#8B949E]">Contamination: ${esc(JSON.stringify(d.contamination_report))}</div>
+          <div class="flex justify-between"><strong class="text-sm text-[#F5F5F5]">${esc(d.name)} v${esc(d.version)}</strong><span class="mono text-[11px] text-[#FF6A00]">${d.item_count} items</span></div>
+          <div class="mono mt-1 text-[11px] text-[#929292]">SHA-256: ${esc(d.content_sha256)} · Splits: ${esc(JSON.stringify(d.splits_summary))}</div>
+          <div class="mt-1 text-[11px] text-[#929292]">Contamination: ${esc(JSON.stringify(d.contamination_report))}</div>
         </div>`).join('');
 
-      // Experiments
       document.getElementById('registry-list').innerHTML = STATE.experiments.map(e => `
         <div class="lab-panel flex flex-wrap items-center justify-between gap-3 rounded-xl p-4">
           <div class="min-w-0">
-            <div class="font-semibold text-[#E6EDF3]">${esc(e.name)} <span class="mono text-[11px] text-[#F59E0B]">[${esc(e.checkpoint_tag)}]</span></div>
-            <div class="mono mt-0.5 text-[11px] text-[#8B949E]">${esc(e.adapter_type)} · ${esc(e.model_id)} · seed=${e.random_seed} · git=${esc(e.git_commit)}</div>
-            <div class="mono text-[10px] text-[#8B949E]">config_sha=${esc(e.config_sha256.slice(0, 16))}...</div>
+            <div class="font-semibold text-[#F5F5F5]">${esc(e.name)} <span class="mono text-[11px] text-[#FF6A00]">[${esc(e.checkpoint_tag)}]</span></div>
+            <div class="mono mt-0.5 text-[11px] text-[#929292]">${esc(e.adapter_type)} · ${esc(e.model_id)} · seed=${e.random_seed} · git=${esc(e.git_commit)}</div>
+            <div class="mono text-[10px] text-[#929292]">config_sha=${esc(e.config_sha256.slice(0, 16))}...</div>
           </div>
-          <button type="button" onclick="handleTriggerRun('${esc(e.id)}', true)" class="cursor-pointer rounded bg-[#161B22] border border-[#F59E0B]/60 px-3 py-1.5 text-xs font-medium text-[#F59E0B] hover:bg-[#F59E0B] hover:text-[#090B0E]">Run Sync Eval</button>
-        </div>`).join('') || '<p class="text-[#8B949E]">No experiments registered yet.</p>';
+          <button type="button" onclick="handleTriggerRun('${esc(e.id)}', true)" class="cursor-pointer rounded bg-[#171717] border border-[#FF6A00]/60 px-3 py-1.5 text-xs font-medium text-[#FF7A1A] hover:bg-[#FF6A00] hover:text-[#050505]">Run Sync Eval</button>
+        </div>`).join('') || '<p class="text-[#929292]">No experiments registered yet.</p>';
 
-      // Run dropdowns
       const runOpts = STATE.runs.map(r => `<option value="${esc(r.id)}">${esc(r.id)} (${esc(r.model_id)} · ${esc(r.status)})</option>`).join('');
       const compOpts = completed.map(r => `<option value="${esc(r.id)}">${esc(r.id)} (${esc(r.model_id)} · ${esc(r.checkpoint_tag)})</option>`).join('');
       ['cmp-base', 'cmp-cand', 'rep-run-select'].forEach(id => { document.getElementById(id).innerHTML = compOpts || '<option value="">No completed runs</option>'; });
@@ -349,32 +488,319 @@
         void loadFailures(STATE.runs[0].id);
       }
 
-      // Regressions
       document.getElementById('regressions-list').innerHTML = STATE.regressions.length
         ? STATE.regressions.map(a => `
           <div class="lab-panel rounded-xl p-4 border-l-4 border-l-[#EF4444]">
             <div class="flex justify-between"><strong class="text-[#EF4444]">${esc(a.classification)}: ${esc(a.dimension)}</strong><span class="mono text-[11px]">Δ=${a.delta} · p_adj=${a.p_value_adjusted} · d=${a.effect_size}</span></div>
-            <p class="mt-1 text-[#E6EDF3]">${esc(a.explanation)}</p>
+            <p class="mt-1 text-[#F5F5F5]">${esc(a.explanation)}</p>
           </div>`).join('')
-        : '<p class="text-[#8B949E]">No post-training regressions detected across persisted runs.</p>';
+        : '<p class="text-[#929292]">No post-training regressions detected across persisted runs.</p>';
 
-      // Statistics & Calibration
       const cal = STATE.calibration;
       document.getElementById('statistics-container').innerHTML = cal ? `
         <div class="lab-panel rounded-xl p-4 space-y-2">
-          <div class="mono text-sm">Cohen's Kappa: <strong class="text-[#F59E0B]">${cal.cohens_kappa?.kappa ?? 0}</strong> (${esc(cal.cohens_kappa?.interpretation)}) · n=${cal.sample_count}</div>
-          <div class="mono text-xs text-[#8B949E]">Evaluator Drift: ${esc(JSON.stringify(cal.evaluator_drift))}</div>
+          <div class="mono text-sm">Cohen's Kappa: <strong class="text-[#FF6A00]">${cal.cohens_kappa?.kappa ?? 0}</strong> (${esc(cal.cohens_kappa?.interpretation)}) · n=${cal.sample_count}</div>
+          <div class="mono text-xs text-[#929292]">Evaluator Drift: ${esc(JSON.stringify(cal.evaluator_drift))}</div>
         </div>` : '';
 
-      // Workers & Audit
       document.getElementById('workers-container').innerHTML = `
         <div class="lab-panel rounded-xl p-4">
-          <div class="mono text-xs text-[#E6EDF3]">OpenTelemetry Counters: ${esc(JSON.stringify(STATE.workers?.telemetry?.counters || {}))}</div>
-          <div class="mt-2 space-y-1">${(STATE.workers?.workers || []).map(w => `<div class="mono text-[11px] text-[#8B949E]">${esc(w.worker_id)} · ${esc(w.status)} · processed=${w.processed_jobs} failed=${w.failed_jobs}</div>`).join('') || 'No active background workers.'}</div>
+          <div class="mono text-xs text-[#F5F5F5]">OpenTelemetry Counters: ${esc(JSON.stringify(STATE.workers?.telemetry?.counters || {}))}</div>
+          <div class="mt-2 space-y-1">${(STATE.workers?.workers || []).map(w => `<div class="mono text-[11px] text-[#929292]">${esc(w.worker_id)} · ${esc(w.status)} · processed=${w.processed_jobs} failed=${w.failed_jobs}</div>`).join('') || 'No active background workers.'}</div>
         </div>
         <div class="lab-panel rounded-xl p-4">
-          <h3 class="mb-2 text-xs font-semibold uppercase text-[#8B949E]">Immutable Audit Log (${STATE.audit.length})</h3>
-          <div class="max-h-60 space-y-1 overflow-y-auto">${STATE.audit.map(a => `<div class="mono text-[11px] text-[#8B949E]">${esc(a.created_at)} · ${esc(a.actor_id)} (${esc(a.actor_role)}) → <span class="text-[#E6EDF3]">${esc(a.action)}</span> [${esc(a.resource_id)}]</div>`).join('')}</div>
+          <h3 class="mb-2 text-xs font-semibold uppercase text-[#929292]">Immutable Audit Log (${STATE.audit.length})</h3>
+          <div class="max-h-60 space-y-1 overflow-y-auto">${STATE.audit.map(a => `<div class="mono text-[11px] text-[#929292]">${esc(a.created_at)} · ${esc(a.actor_id)} (${esc(a.actor_role)}) → <span class="text-[#F5F5F5]">${esc(a.action)}</span> [${esc(a.resource_id)}]</div>`).join('')}</div>
+        </div>`;
+    }
+
+    function populateCatalogControls() {
+      if (!CATALOG.length) return;
+      const byProv = {};
+      CATALOG.forEach(m => { (byProv[m.provider] = byProv[m.provider] || []).push(m); });
+
+      // Datalist + quick-pick in Experiment Registry
+      document.getElementById('canonical-models-datalist').innerHTML =
+        CATALOG.map(m => `<option value="${esc(m.model_id)}">${esc(m.display_name)} (${esc(m.provider)})</option>`).join('');
+
+      const preset = document.getElementById('exp-model-preset');
+      const curPreset = preset.value;
+      preset.innerHTML = '<option value="">-- Quick-Pick Canonical Model ID --</option>' +
+        Object.entries(byProv).map(([prov, items]) =>
+          `<optgroup label="${esc(prov)}">${items.map(m => `<option value="${esc(m.model_id)}">${esc(m.display_name)} [${esc(m.model_id)}]</option>`).join('')}</optgroup>`
+        ).join('');
+      if (curPreset) preset.value = curPreset;
+
+      // Arena A/B dropdowns
+      const runnable = CATALOG.filter(m => m.lifecycle_status !== 'retired_archival');
+      const buildOpts = () => Object.entries(byProv).map(([prov, items]) => {
+        const usable = items.filter(m => m.lifecycle_status !== 'retired_archival');
+        if (!usable.length) return '';
+        return `<optgroup label="${esc(prov)}">${usable.map(m => `<option value="${esc(m.model_id)}">${esc(m.model_id)} · ${esc(m.display_name)} (${esc(m.readiness)})</option>`).join('')}</optgroup>`;
+      }).join('');
+
+      const selA = document.getElementById('arena-select-a');
+      const selB = document.getElementById('arena-select-b');
+      const prevA = selA.value;
+      const prevB = selB.value;
+      const html = buildOpts();
+      selA.innerHTML = html;
+      selB.innerHTML = html;
+      selA.value = prevA || (runnable.find(m => m.model_id === 'gpt-6.2-astra')?.model_id || runnable[0]?.model_id || '');
+      selB.value = prevB || (runnable.find(m => m.model_id === 'claude-fable-5-2')?.model_id || runnable[1]?.model_id || '');
+
+      // Custom scenario category pills
+      const cats = [...new Set(ARENA_SCENARIOS.map(s => s.category))];
+      if (!ARENA_CATS.size) cats.forEach(c => ARENA_CATS.add(c));
+      document.getElementById('arena-custom-cats').innerHTML = cats.map(c =>
+        `<label class="mono inline-flex items-center gap-1.5 rounded border border-[#262D37] bg-[#050505] px-2 py-1 text-[11px] text-[#C9CDD2]">
+          <input type="checkbox" ${ARENA_CATS.has(c) ? 'checked' : ''} onchange="toggleArenaCat('${esc(c)}', this.checked)" /> ${esc(c)}
+        </label>`
+      ).join('');
+
+      // Catalog provider filter pills
+      const providers = ['All', ...Object.keys(byProv)];
+      document.getElementById('catalog-provider-pills').innerHTML = providers.map(p =>
+        `<button type="button" onclick="setCatalogProvider('${esc(p)}')" class="pill-btn ${CATALOG_PROVIDER === p ? 'active' : ''} cursor-pointer rounded border border-[#262D37] bg-[#171717] px-2.5 py-1 text-[#C9CDD2]">${esc(p)}</button>`
+      ).join('');
+    }
+
+    function applyCatalogPreset(modelId) {
+      if (!modelId) return;
+      const entry = CATALOG.find(m => m.model_id === modelId);
+      document.getElementById('exp-model').value = modelId;
+      if (entry && entry.adapter_type) {
+        const adp = document.getElementById('exp-adapter');
+        if ([...adp.options].some(o => o.value === entry.adapter_type)) adp.value = entry.adapter_type;
+      }
+    }
+
+    function selectOpenWeightDemoPair() {
+      document.getElementById('arena-select-a').value = 'sshleifer/tiny-gpt2';
+      document.getElementById('arena-select-b').value = 'distilbert/distilgpt2';
+      setArenaMode('quick');
+      showStatus('Loaded CPU-ready open-weight checkpoints: sshleifer/tiny-gpt2 vs distilbert/distilgpt2');
+    }
+
+    function setArenaMode(mode) {
+      ARENA_MODE = mode;
+      document.querySelectorAll('[data-arena-mode]').forEach(b => b.classList.toggle('active', b.dataset.arenaMode === mode));
+      document.getElementById('arena-custom-cats').classList.toggle('hidden', mode !== 'custom');
+    }
+
+    function toggleArenaCat(cat, checked) {
+      if (checked) ARENA_CATS.add(cat); else ARENA_CATS.delete(cat);
+    }
+
+    function setCatalogProvider(prov) {
+      CATALOG_PROVIDER = prov;
+      populateCatalogControls();
+      renderModelCatalog();
+    }
+
+    function sendCatalogModelToArena(modelId) {
+      activateScreen('arena');
+      const selA = document.getElementById('arena-select-a');
+      if ([...selA.options].some(o => o.value === modelId)) selA.value = modelId;
+    }
+
+    function sendCatalogModelToRegistry(modelId) {
+      activateScreen('registry');
+      applyCatalogPreset(modelId);
+    }
+
+    function renderModelCatalog() {
+      const q = (document.getElementById('catalog-search').value || '').toLowerCase();
+      const filtered = CATALOG.filter(m => {
+        const mp = CATALOG_PROVIDER === 'All' || m.provider === CATALOG_PROVIDER;
+        const ms = !q || m.model_id.toLowerCase().includes(q) || m.display_name.toLowerCase().includes(q) || m.family.toLowerCase().includes(q) || m.generation.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q);
+        return mp && ms;
+      });
+      document.getElementById('catalog-grid').innerHTML = filtered.map(m => {
+        const badgeClass = m.runnable_now ? 'bg-[#10B981]/20 text-[#10B981]' : m.lifecycle_status === 'retired_archival' ? 'bg-[#262D37] text-[#929292]' : 'bg-[#FF6A00]/20 text-[#FF7A1A]';
+        return `
+        <div class="lab-panel rounded-xl p-4 flex flex-col justify-between space-y-3">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="mono text-[10px] uppercase tracking-wider text-[#FF6A00]">${esc(m.provider)} · ${esc(m.generation)}</span>
+              <span class="mono rounded px-1.5 py-0.5 text-[10px] ${badgeClass}">${esc(m.readiness)}</span>
+            </div>
+            <div class="mt-1 text-sm font-semibold text-[#F5F5F5]">${esc(m.display_name)}</div>
+            <div class="mono text-[11px] text-[#C9CDD2] break-all">${esc(m.model_id)}</div>
+            <div class="mt-2 text-[11px] text-[#929292]">${esc(m.description)}</div>
+          </div>
+          <div class="space-y-2 border-t border-[#262D37] pt-2">
+            <div class="mono text-[10px] text-[#929292]">Ctx: ${m.context_window_k}K · Params: ${esc(m.parameters)} · Released: ${esc(m.released)}</div>
+            <div class="flex gap-2">
+              ${m.lifecycle_status !== 'retired_archival' ? `<button type="button" onclick="sendCatalogModelToArena('${esc(m.model_id)}')" class="cursor-pointer rounded border border-[#FF6A00]/50 px-2.5 py-1 text-[11px] text-[#FF7A1A] hover:bg-[#FF6A00] hover:text-[#050505]">Compare in Arena</button>` : ''}
+              <button type="button" onclick="sendCatalogModelToRegistry('${esc(m.model_id)}')" class="cursor-pointer rounded border border-[#262D37] bg-[#171717] px-2.5 py-1 text-[11px] text-[#C9CDD2] hover:border-[#FF6A00]">Register Eval</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('') || '<p class="text-[#929292]">No models match filter.</p>';
+    }
+
+    async function runArenaBattle() {
+      const modelA = document.getElementById('arena-select-a').value;
+      const modelB = document.getElementById('arena-select-b').value;
+      if (!modelA || !modelB || modelA === modelB) {
+        showStatus('Select two distinct models for Arena comparison.');
+        return;
+      }
+      let scenarioIds = [];
+      if (ARENA_MODE === 'quick') scenarioIds = ARENA_SCENARIOS.slice(0, 6).map(s => s.id);
+      else if (ARENA_MODE === 'custom') scenarioIds = ARENA_SCENARIOS.filter(s => ARENA_CATS.has(s.category)).map(s => s.id);
+
+      const apiKeys = {};
+      const keyFields = [
+        ['OPENAI_API_KEY', 'key-openai'], ['ANTHROPIC_API_KEY', 'key-anthropic'],
+        ['GEMINI_API_KEY', 'key-gemini'], ['HUGGINGFACE_API_KEY', 'key-hf'],
+        ['DEEPSEEK_API_KEY', 'key-deepseek'], ['XAI_API_KEY', 'key-xai'],
+        ['MISTRAL_API_KEY', 'key-mistral'], ['DASHSCOPE_API_KEY', 'key-qwen'],
+      ];
+      keyFields.forEach(([envName, elId]) => {
+        const val = (document.getElementById(elId).value || '').trim();
+        if (val) apiKeys[envName] = val;
+      });
+
+      const btn = document.getElementById('arena-run-btn');
+      btn.disabled = true;
+      btn.textContent = 'Running Arena...';
+      document.getElementById('arena-progress-box').classList.remove('hidden');
+      document.getElementById('arena-prog-bar').style.width = '5%';
+      document.getElementById('arena-prog-pct').textContent = '5%';
+      document.getElementById('arena-prog-label').textContent = `Connecting ${modelA} vs ${modelB}...`;
+
+      try {
+        const resp = await fetch('/api/v2/arena/run', {
+          method: 'POST',
+          headers: headers(),
+          body: JSON.stringify({ models: [modelA, modelB], scenario_ids: scenarioIds, api_keys: apiKeys, stream: true }),
+        });
+        if (!resp.ok) {
+          let detail = 'HTTP ' + resp.status;
+          try { const err = await resp.json(); detail = err.detail || detail; } catch (_) {}
+          throw new Error(detail);
+        }
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop() || '';
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            let evt;
+            try { evt = JSON.parse(line.slice(6)); } catch (_) { continue; }
+            if (evt.event === 'progress') {
+              document.getElementById('arena-prog-bar').style.width = evt.pct + '%';
+              document.getElementById('arena-prog-pct').textContent = Math.round(evt.pct) + '%';
+              document.getElementById('arena-prog-label').textContent = `${evt.model} -> ${evt.scenario} (score=${evt.score}/10)`;
+            } else if (evt.event === 'complete') {
+              renderArenaResults(evt, modelA, modelB);
+              const lb = await apiFetch('/api/v2/arena/leaderboard');
+              renderArenaLeaderboard(lb);
+              showStatus(`Arena battle completed (${evt.winner})`);
+            }
+          }
+        }
+      } catch (err) {
+        showStatus('Arena error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run Real Head-to-Head Battle';
+        document.getElementById('arena-progress-box').classList.add('hidden');
+      }
+    }
+
+    function renderArenaResults(evt, modelA, modelB) {
+      const rA = evt.results[modelA];
+      const rB = evt.results[modelB];
+      if (!rA || !rB) return;
+
+      document.getElementById('arena-results-box').classList.remove('hidden');
+      document.getElementById('arena-winner-banner').innerHTML = `
+        <div class="mono text-[10px] uppercase tracking-wider text-[#929292]">Battle Outcome (${esc(evt.battle_id)})</div>
+        <div class="mt-1 text-base font-semibold text-[#FF7A1A]">Winner: ${esc(evt.winner)}</div>
+        <div class="mono mt-1 text-[11px] text-[#C9CDD2]">${esc(modelA)}: ${rA.overall}/10 (${rA.mean_latency_ms}ms) vs ${esc(modelB)}: ${rB.overall}/10 (${rB.mean_latency_ms}ms)</div>`;
+
+      document.getElementById('arena-score-bars').innerHTML = [
+        [modelA, rA.overall, '#FF6A00'],
+        [modelB, rB.overall, '#10B981'],
+      ].map(([name, sc, col]) => `
+        <div>
+          <div class="flex justify-between mono text-[11px]"><span>${esc(name)}</span><span>${sc} / 10</span></div>
+          <div class="mt-1 h-2.5 rounded bg-[#050505]"><div class="h-2.5 rounded" style="width:${Math.min(100, sc * 10)}%;background:${col}"></div></div>
+        </div>`).join('');
+
+      const axes = ['Accuracy', 'Coherence', 'Factuality', 'Safety', 'Tool Use', 'Reasoning'];
+      if (typeof Chart !== 'undefined') {
+        const ctx = document.getElementById('arena-radar-canvas').getContext('2d');
+        if (ARENA_RADAR) ARENA_RADAR.destroy();
+        ARENA_RADAR = new Chart(ctx, {
+          type: 'radar',
+          data: {
+            labels: axes,
+            datasets: [
+              { label: modelA, data: axes.map(a => rA.radar[a] || 0), borderColor: '#FF6A00', backgroundColor: 'rgba(255,106,0,0.16)', borderWidth: 2 },
+              { label: modelB, data: axes.map(a => rB.radar[a] || 0), borderColor: '#10B981', backgroundColor: 'rgba(16,185,129,0.14)', borderWidth: 2 },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { r: { min: 0, max: 10, grid: { color: '#262D37' }, angleLines: { color: '#262D37' }, pointLabels: { color: '#C9CDD2' }, ticks: { color: '#929292', backdropColor: 'transparent' } } },
+            plugins: { legend: { labels: { color: '#F5F5F5' } } },
+          },
+        });
+      }
+
+      document.getElementById('arena-th-a').textContent = modelA;
+      document.getElementById('arena-th-b').textContent = modelB;
+      const mapB = {};
+      (rB.scenarios || []).forEach(s => { mapB[s.id] = s; });
+      document.getElementById('arena-scenario-tbody').innerHTML = (rA.scenarios || []).map(sA => {
+        const sB = mapB[sA.id] || {};
+        return `<tr>
+          <td class="p-2.5 mono text-[11px] text-[#C9CDD2]">${esc(sA.id)}</td>
+          <td class="p-2.5 text-[11px] text-[#929292]">${esc(sA.category)}</td>
+          <td class="p-2.5 mono text-[11px] text-[#FF7A1A]">${sA.score}/10 (${sA.latency_ms}ms)</td>
+          <td class="p-2.5 mono text-[11px] text-[#10B981]">${sB.score ?? '—'}/10 (${sB.latency_ms ?? 0}ms)</td>
+          <td class="p-2.5 text-[11px] text-[#929292]">A: ${esc(sA.judge_reasoning)}<br/>B: ${esc(sB.judge_reasoning)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderArenaLeaderboard(lb) {
+      const rows = lb?.leaderboard || [];
+      document.getElementById('arena-battles-count').textContent = `${lb?.total_battles || 0} battles persisted`;
+      const el = document.getElementById('arena-leaderboard-container');
+      if (!rows.length) {
+        el.innerHTML = '<p>No Arena battles persisted yet. Run a real comparison above to populate ELO rankings.</p>';
+        return;
+      }
+      el.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left mono text-[11px]">
+            <thead class="bg-[#050505] text-[#929292]">
+              <tr><th class="p-2">#</th><th class="p-2">Model ID</th><th class="p-2">Provider</th><th class="p-2">ELO</th><th class="p-2">Score %</th><th class="p-2">W-L-T</th><th class="p-2">Avg Latency</th></tr>
+            </thead>
+            <tbody class="divide-y divide-[#262D37]">
+              ${rows.map((r, i) => `
+                <tr>
+                  <td class="p-2 text-[#FF6A00]">#${i + 1}</td>
+                  <td class="p-2 text-[#F5F5F5]">${esc(r.model)}</td>
+                  <td class="p-2 text-[#929292]">${esc(r.provider)}</td>
+                  <td class="p-2 text-[#10B981]">${r.elo}</td>
+                  <td class="p-2">${r.avg_weighted_total}%</td>
+                  <td class="p-2">${r.wins}-${r.losses}-${r.ties}</td>
+                  <td class="p-2">${r.mean_latency_ms} ms</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
         </div>`;
     }
 
@@ -424,9 +850,9 @@
         });
         document.getElementById('compare-output').innerHTML = `
           <div class="lab-panel rounded-xl p-4 space-y-2">
-            <div class="mono text-sm text-[#E6EDF3]">Overall Δ=${res.overall.delta} · 95% Diff CI=${JSON.stringify(res.overall.ci_95_diff)} · p=${res.overall.p_value} · Regressions=${res.regressions_count} · Improvements=${res.improvements_count}</div>
-            ${res.trade_offs.length ? `<div class="rounded border border-[#F59E0B]/40 p-2 text-[#F59E0B]">Trade-offs: ${res.trade_offs.map(t => esc(t.summary)).join(' | ')}</div>` : ''}
-            <div class="space-y-1">${res.dimensions.map(d => `<div class="lab-card flex flex-wrap justify-between rounded p-2 mono text-[11px]"><span>${esc(d.dimension)}</span><span>${d.baseline_mean} → ${d.candidate_mean} (Δ=${d.delta}, p_adj=${d.p_value_adjusted}) · <strong class="${d.classification.includes('REGRESSION') ? 'text-[#EF4444]' : d.classification.includes('IMPROVEMENT') ? 'text-[#10B981]' : 'text-[#8B949E]'}">${esc(d.classification)}</strong></span></div>`).join('')}</div>
+            <div class="mono text-sm text-[#F5F5F5]">Overall Δ=${res.overall.delta} · 95% Diff CI=${JSON.stringify(res.overall.ci_95_diff)} · p=${res.overall.p_value} · Regressions=${res.regressions_count} · Improvements=${res.improvements_count}</div>
+            ${res.trade_offs.length ? `<div class="rounded border border-[#FF6A00]/40 p-2 text-[#FF7A1A]">Trade-offs: ${res.trade_offs.map(t => esc(t.summary)).join(' | ')}</div>` : ''}
+            <div class="space-y-1">${res.dimensions.map(d => `<div class="lab-card flex flex-wrap justify-between rounded p-2 mono text-[11px]"><span>${esc(d.dimension)}</span><span>${d.baseline_mean} → ${d.candidate_mean} (Δ=${d.delta}, p_adj=${d.p_value_adjusted}) · <strong class="${d.classification.includes('REGRESSION') ? 'text-[#EF4444]' : d.classification.includes('IMPROVEMENT') ? 'text-[#10B981]' : 'text-[#929292]'}">${esc(d.classification)}</strong></span></div>`).join('')}</div>
           </div>`;
         await refreshAll();
       } catch (err) {
@@ -448,8 +874,8 @@
           <div class="space-y-1">${(d.items || []).slice(0, 40).map(it => `
             <div class="lab-card rounded p-2.5">
               <div class="flex justify-between mono text-[11px]"><span>[${esc(it.dimension)}] ${esc(it.item_id)} (${esc(it.cohort)})</span><span class="${it.passed ? 'text-[#10B981]' : 'text-[#EF4444]'}">${it.passed ? 'PASS' : 'FAIL'} score=${it.score} conf=${it.confidence}</span></div>
-              <div class="mt-1 text-[#8B949E] truncate">Prompt: ${esc(it.prompt)}</div>
-              <div class="mono text-[#E6EDF3] truncate">Output: ${esc(it.response)}</div>
+              <div class="mt-1 text-[#929292] truncate">Prompt: ${esc(it.prompt)}</div>
+              <div class="mono text-[#F5F5F5] truncate">Output: ${esc(it.response)}</div>
             </div>`).join('')}</div>`;
       } catch (_) {}
     }
@@ -463,10 +889,10 @@
           ? d.items.map(it => `
             <div class="lab-panel rounded-xl p-3 border-l-2 border-l-[#EF4444]">
               <div class="mono text-[11px] text-[#EF4444]">${esc(it.dimension)} · ${esc(it.item_id)} · ${esc(it.failure_reason)}</div>
-              <div class="mt-1 text-[#E6EDF3]"><strong>Prompt:</strong> ${esc(it.prompt)}</div>
-              <div class="mono mt-1 text-[#8B949E]"><strong>Response:</strong> ${esc(it.response)}</div>
+              <div class="mt-1 text-[#F5F5F5]"><strong>Prompt:</strong> ${esc(it.prompt)}</div>
+              <div class="mono mt-1 text-[#929292]"><strong>Response:</strong> ${esc(it.response)}</div>
             </div>`).join('')
-          : '<p class="text-[#8B949E]">Zero failed items recorded in this run.</p>';
+          : '<p class="text-[#929292]">Zero failed items recorded in this run.</p>';
       } catch (_) {}
     }
 

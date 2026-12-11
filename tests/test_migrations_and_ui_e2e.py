@@ -46,6 +46,7 @@ def test_alembic_upgrade_downgrade_lifecycle(tmp_path: Path):
         "aegis_regression_alerts",
         "aegis_calibration_samples",
         "aegis_audit_logs",
+        "aegis_arena_battles",
     }
     assert expected.issubset(tables)
 
@@ -111,11 +112,16 @@ def test_playwright_research_observatory_all_10_screens(tmp_path: Path):
                 "workers",
                 "failures",
                 "reports",
+                "arena",
+                "models",
             ]
             for sc in screens:
                 page.click(f'button[data-screen="{sc}"]')
                 assert page.locator(f"#screen-{sc}.active").count() == 1
 
+            page.click('button[data-screen="models"]')
+            page.wait_for_selector("#catalog-grid > div", timeout=5000)
+            assert "claude-fable-5-2" in page.locator("#catalog-grid").inner_text()
             page.click('button[data-screen="overview"]')
             reports_dir = REPO_ROOT / "reports"
             reports_dir.mkdir(exist_ok=True)

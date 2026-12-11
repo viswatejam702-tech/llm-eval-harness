@@ -8,84 +8,81 @@ from __future__ import annotations
 
 import hashlib
 import math
-import random
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
-from scipy import stats as scipy_stats
-from sklearn.metrics import roc_auc_score
+from aegis_lab import _rc_compat as rc_metrics
 
 
 def compute_classification_metrics(y_true: Sequence[int], y_pred: Sequence[int]) -> Dict[str, Any]:
     if len(y_true) != len(y_pred) or len(y_true) == 0:
-        return {"n": 0, "accuracy": 0.0, "precision": 0.0, "recall": 0.0, "f1": 0.0, "tp": 0, "tn": 0, "fp": 0, "fn": 0}
-    tp = sum(1 for yt, yp in zip(y_true, y_pred) if yt == 1 and yp == 1)
-    tn = sum(1 for yt, yp in zip(y_true, y_pred) if yt == 0 and yp == 0)
-    fp = sum(1 for yt, yp in zip(y_true, y_pred) if yt == 0 and yp == 1)
-    fn = sum(1 for yt, yp in zip(y_true, y_pred) if yt == 1 and yp == 0)
-    n = len(y_true)
-    acc = (tp + tn) / n
-    prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-    rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-    f1 = (2.0 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+        return {
+            "n": 0,
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0,
+            "confusion_matrix": {"tp": 0, "tn": 0, "fp": 0, "fn": 0, "labels": [0, 1], "matrix": [[0, 0], [0, 0]]},
+            "warnings": ["empty_inputs"],
+        }
+    res = rc_metrics.compute_classification_metrics(y_true, y_pred)
+    cm = res["confusion_matrix"]
     return {
-        "n": n,
-        "accuracy": round(acc, 4),
-        "precision": round(prec, 4),
-        "recall": round(rec, 4),
-        "f1": round(f1, 4),
-        "tp": tp,
-        "tn": tn,
-        "fp": fp,
-        "fn": fn,
+        "n": res["n"],
+        "accuracy": round(res["accuracy"], 4),
+        "precision": round(res["precision"], 4),
+        "recall": round(res["recall"], 4),
+        "f1": round(res["f1"], 4),
+        "specificity": round(res["specificity"], 4),
+        "tp": cm["tp"],
+        "tn": cm["tn"],
+        "fp": cm["fp"],
+        "fn": cm["fn"],
+        "confusion_matrix": cm,
+        "warnings": res["warnings"],
     }
 
 
 def compute_calibration_metrics(
     outcomes: Sequence[int],
     confidences: Sequence[float],
-    num_bins: int = 5,
+    num_bins: int = 10,
 ) -> Dict[str, Any]:
     if len(outcomes) != len(confidences) or len(outcomes) == 0:
-        return {"n": 0, "ece": 0.0, "brier_score": 0.0, "auroc": None, "bins": []}
-
-    n = len(outcomes)
-    confs = [max(0.0, min(1.0, float(c))) for c in confidences]
-    ys = [int(y) for y in outcomes]
-    brier = sum((c - y) ** 2 for c, y in zip(confs, ys)) / n
-
-    auroc: Optional[float] = None
-    if len(set(ys)) >= 2:
-        try:
-            auroc = round(float(roc_auc_score(ys, confs)), 4)
-        except Exception:
-            auroc = None
-
-    ece = 0.0
-    bins: List[Dict[str, Any]] = []
-    for b in range(num_bins):
-        lo = b / num_bins
-        hi = (b + 1) / num_bins
-        idxs = [i for i, c in enumerate(confs) if (lo <= c < hi or (b == num_bins - 1 and c == 1.0))]
-        if not idxs:
-            continue
-        avg_conf = sum(confs[i] for i in idxs) / len(idxs)
-        avg_acc = sum(ys[i] for i in idxs) / len(idxs)
-        ece += (len(idxs) / n) * abs(avg_acc - avg_conf)
-        bins.append(
-            {
-                "range": [round(lo, 2), round(hi, 2)],
-                "count": len(idxs),
-                "mean_confidence": round(avg_conf, 4),
-                "empirical_accuracy": round(avg_acc, 4),
-            }
-        )
-
+        return {
+            "n": 0,
+            "ece": 0.0,
+            "mce": 0.0,
+            "brier_score": 0.0,
+            "auroc": None,
+            "bins": [],
+            "reliability_bins": [],
+            "warnings": ["empty_inputs"],
+        }
+    res = rc_metrics.compute_calibration_metrics(outcomes, confidences, num_bins=num_bins)
+    non_empty_legacy_bins = [
+        {
+            "range": [round(b["bin_lower"], 2), round(b["bin_upper"], 2)],
+            "count": b["count"],
+            "mean_confidence": round(float(b["avg_confidence"]), 4),
+            "empirical_accuracy": round(float(b["empirical_accuracy"]), 4),
+        }
+        for b in res["reliability_bins"]
+        if b["count"] > 0 and b["avg_confidence"] is not None
+    ]
     return {
-        "n": n,
-        "ece": round(ece, 4),
-        "brier_score": round(brier, 4),
-        "auroc": auroc,
-        "bins": bins,
+        "n": res["n"],
+        "num_bins": res["num_bins"],
+        "ece": round(res["ece"], 4),
+        "mce": round(res["mce"], 4),
+        "brier_score": round(res["brier_score"], 4),
+        "auroc": round(res["auroc"], 4) if res["auroc"] is not None else None,
+        "bins": non_empty_legacy_bins,
+        "reliability_bins": res["reliability_bins"],
+        "warnings": res["warnings"],
     }
 
 
@@ -95,66 +92,47 @@ def bootstrap_ci(
     confidence: float = 0.95,
     n_resamples: int = 500,
     seed: int = 42,
+    unit_ids: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
-    n = len(values)
-    if n == 0:
-        return {"n": 0, "mean": 0.0, "std": 0.0, "ci_low": 0.0, "ci_high": 0.0}
-    mean_v = sum(values) / n
-    var_v = sum((x - mean_v) ** 2 for x in values) / max(1, n - 1) if n > 1 else 0.0
-    if n == 1:
-        return {"n": 1, "mean": round(mean_v, 4), "std": 0.0, "ci_low": round(mean_v, 4), "ci_high": round(mean_v, 4)}
-
-    rng = random.Random(seed)
-    means: List[float] = []
-    vals = list(values)
-    for _ in range(n_resamples):
-        sample = [vals[rng.randrange(n)] for _ in range(n)]
-        means.append(sum(sample) / n)
-    means.sort()
-    alpha = (1.0 - confidence) / 2.0
-    lo_idx = max(0, int(math.floor(alpha * n_resamples)))
-    hi_idx = min(n_resamples - 1, int(math.ceil((1.0 - alpha) * n_resamples)) - 1)
+    res = rc_metrics.bootstrap_ci(
+        values,
+        confidence=confidence,
+        n_resamples=n_resamples,
+        seed=seed,
+        unit_ids=unit_ids,
+    )
     return {
-        "n": n,
-        "mean": round(mean_v, 4),
-        "std": round(math.sqrt(var_v), 4),
-        "ci_low": round(means[lo_idx], 4),
-        "ci_high": round(means[hi_idx], 4),
+        "n": res["n"],
+        "n_units": res["n_units"],
+        "resampling_unit": res["resampling_unit"],
+        "mean": round(res["mean"], 4),
+        "std": round(res["std"], 4),
+        "ci_low": round(res["ci_lower"], 4),
+        "ci_high": round(res["ci_upper"], 4),
+        "warnings": res["warnings"],
     }
 
 
 def cohens_d(a: Sequence[float], b: Sequence[float]) -> float:
-    if len(a) < 2 or len(b) < 2:
-        return 0.0
-    ma, mb = sum(a) / len(a), sum(b) / len(b)
-    va = sum((x - ma) ** 2 for x in a) / (len(a) - 1)
-    vb = sum((x - mb) ** 2 for x in b) / (len(b) - 1)
-    pooled = math.sqrt(((len(a) - 1) * va + (len(b) - 1) * vb) / max(1, len(a) + len(b) - 2))
-    return round((mb - ma) / pooled, 4) if pooled > 1e-9 else 0.0
+    return round(rc_metrics.cohens_d(a, b), 4)
 
 
 def cliffs_delta(a: Sequence[float], b: Sequence[float]) -> float:
-    if not a or not b:
-        return 0.0
-    gt = sum(1 for yb in b for xa in a if yb > xa)
-    lt = sum(1 for yb in b for xa in a if yb < xa)
-    return round((gt - lt) / (len(a) * len(b)), 4)
+    return round(rc_metrics.cliffs_delta(a, b), 4)
 
 
 def mcnemar_exact(base_passed: Sequence[bool], cand_passed: Sequence[bool]) -> Dict[str, Any]:
-    if len(base_passed) != len(cand_passed) or len(base_passed) == 0:
-        return {"n": 0, "b_only": 0, "c_only": 0, "p_value": 1.0}
-    b_only = sum(1 for bp, cp in zip(base_passed, cand_passed) if bp and not cp)  # regressions
-    c_only = sum(1 for bp, cp in zip(base_passed, cand_passed) if (not bp) and cp)  # improvements
-    discordant = b_only + c_only
-    if discordant == 0:
-        return {"n": len(base_passed), "b_only": 0, "c_only": 0, "p_value": 1.0}
-    res = scipy_stats.binomtest(min(b_only, c_only), n=discordant, p=0.5, alternative="two-sided")
+    res = rc_metrics.mcnemar_exact(base_passed, cand_passed)
+    if res["n"] == 0:
+        return {"n": 0, "b_only": 0, "c_only": 0, "b_only_regressed": 0, "c_only_improved": 0, "p_value": 1.0}
     return {
-        "n": len(base_passed),
-        "b_only_regressed": b_only,
-        "c_only_improved": c_only,
-        "p_value": round(float(res.pvalue), 6),
+        "n": res["n"],
+        "b_only": res["b_regressions"],
+        "c_only": res["c_improvements"],
+        "b_only_regressed": res["b_regressions"],
+        "c_only_improved": res["c_improvements"],
+        "discordant": res["discordant"],
+        "p_value": round(float(res["p_value"]), 6),
     }
 
 
@@ -164,63 +142,48 @@ def paired_bootstrap_diff(
     *,
     n_resamples: int = 800,
     seed: int = 42,
+    unit_ids: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
     if len(base_scores) != len(cand_scores) or len(base_scores) == 0:
-        return {"n": 0, "mean_diff": 0.0, "ci_low": 0.0, "ci_high": 0.0, "p_value": 1.0, "effect_size_d": 0.0, "cliffs_delta": 0.0}
-    diffs = [float(c) - float(b) for b, c in zip(base_scores, cand_scores)]
-    ci = bootstrap_ci(diffs, n_resamples=n_resamples, seed=seed)
-    n = len(diffs)
-    rng = random.Random(seed)
-    # Two-sided paired sign-flip permutation test
-    obs_abs = abs(sum(diffs) / n)
-    if obs_abs < 1e-12:
-        p_val = 1.0
-    else:
-        extreme = 0
-        for _ in range(n_resamples):
-            signed_mean = abs(sum(d * (1.0 if rng.random() < 0.5 else -1.0) for d in diffs) / n)
-            if signed_mean >= obs_abs - 1e-12:
-                extreme += 1
-        p_val = (extreme + 1) / (n_resamples + 1)
-
+        return {
+            "n": 0,
+            "n_units": 0,
+            "resampling_unit": "pair",
+            "mean_diff": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0,
+            "p_value": 1.0,
+            "effect_size_d": 0.0,
+            "cliffs_delta": 0.0,
+            "warnings": ["empty_pairs"],
+        }
+    res = rc_metrics.paired_bootstrap_diff(
+        base_scores,
+        cand_scores,
+        n_resamples=n_resamples,
+        seed=seed,
+        unit_ids=unit_ids,
+    )
     return {
-        "n": n,
-        "mean_diff": ci["mean"],
-        "ci_low": ci["ci_low"],
-        "ci_high": ci["ci_high"],
-        "p_value": round(float(p_val), 6),
-        "effect_size_d": cohens_d(base_scores, cand_scores),
-        "cliffs_delta": cliffs_delta(base_scores, cand_scores),
+        "n": res["n"],
+        "n_units": res["n_units"],
+        "resampling_unit": res["resampling_unit"],
+        "mean_diff": round(res["mean_diff"], 4),
+        "ci_low": round(res["ci_lower"], 4),
+        "ci_high": round(res["ci_upper"], 4),
+        "p_value": round(float(res["p_value"]), 6),
+        "effect_size_d": round(res["cohens_d"], 4),
+        "cliffs_delta": round(res["cliffs_delta"], 4),
+        "warnings": res["warnings"],
     }
 
 
 def holm_bonferroni(p_values: Sequence[float]) -> List[float]:
-    m = len(p_values)
-    if m == 0:
-        return []
-    indexed = sorted(enumerate(p_values), key=lambda x: x[1])
-    adjusted = [1.0] * m
-    prev_max = 0.0
-    for rank, (orig_idx, p) in enumerate(indexed):
-        val = min(1.0, max(prev_max, (m - rank) * float(p)))
-        prev_max = val
-        adjusted[orig_idx] = round(val, 6)
-    return adjusted
+    return [round(p, 6) for p in rc_metrics.holm_bonferroni(p_values)]
 
 
 def benjamini_hochberg(p_values: Sequence[float]) -> List[float]:
-    m = len(p_values)
-    if m == 0:
-        return []
-    indexed = sorted(enumerate(p_values), key=lambda x: x[1], reverse=True)
-    adjusted = [1.0] * m
-    prev_min = 1.0
-    for rev_idx, (orig_idx, p) in enumerate(indexed):
-        rank = m - rev_idx
-        val = min(prev_min, (m / rank) * float(p))
-        prev_min = val
-        adjusted[orig_idx] = round(min(1.0, val), 6)
-    return adjusted
+    return [round(p, 6) for p in rc_metrics.benjamini_hochberg(p_values)]
 
 
 def _word_ngrams(text: str, n: int = 5) -> set[str]:
@@ -290,7 +253,8 @@ def compose_evaluation_summary(rows: List[Dict[str, Any]], *, seeds: Sequence[in
     all_scores = [float(r["score"]) for r in rows]
     all_passed = [1 if r["passed"] else 0 for r in rows]
     all_confs = [float(r.get("confidence", 0.5)) for r in rows]
-    overall_ci = bootstrap_ci(all_scores)
+    unit_ids = [str(r.get("item_id") or i) for i, r in enumerate(rows)]
+    overall_ci = bootstrap_ci(all_scores, unit_ids=unit_ids)
     calib = compute_calibration_metrics(all_passed, all_confs)
 
     by_dim: Dict[str, List[Dict[str, Any]]] = {}
@@ -302,11 +266,14 @@ def compose_evaluation_summary(rows: List[Dict[str, Any]], *, seeds: Sequence[in
     dimensions_summary: Dict[str, Any] = {}
     for dim, drows in sorted(by_dim.items()):
         dscores = [float(x["score"]) for x in drows]
-        dci = bootstrap_ci(dscores)
+        d_units = [str(x.get("item_id") or j) for j, x in enumerate(drows)]
+        dci = bootstrap_ci(dscores, unit_ids=d_units)
         dpass = sum(1 for x in drows if x["passed"]) / len(drows)
         dlat = sum(float(x.get("latency_ms", 0.0)) for x in drows) / len(drows)
         dimensions_summary[dim] = {
             "n": len(drows),
+            "n_units": dci.get("n_units", len(drows)),
+            "resampling_unit": dci.get("resampling_unit", "observation"),
             "mean_score": dci["mean"],
             "ci_95": [dci["ci_low"], dci["ci_high"]],
             "std": dci["std"],
@@ -315,15 +282,23 @@ def compose_evaluation_summary(rows: List[Dict[str, Any]], *, seeds: Sequence[in
         }
 
     limitations: List[str] = []
-    if len(rows) < 30:
-        limitations.append(f"Small sample size (n={len(rows)}): wide 95% confidence intervals apply.")
+    if overall_ci.get("n_units", len(rows)) < 30:
+        limitations.append(
+            f"Small independent item sample size (n_units={overall_ci.get('n_units', len(rows))}, n_obs={len(rows)}): wide 95% confidence intervals apply."
+        )
     if len(seeds) < 2:
         limitations.append("Single random seed executed: cross-seed decoding variance unmeasured.")
+    if overall_ci.get("resampling_unit") == "cluster":
+        limitations.append(
+            f"Repeated seed measurements detected; CI computed via cluster bootstrap over {overall_ci.get('n_units')} independent items."
+        )
     if calib["auroc"] is None:
         limitations.append("AUROC undefined: all items resolved to a single binary class.")
 
     return {
         "total_items": len(rows),
+        "n_unique_items": overall_ci.get("n_units", len(rows)),
+        "resampling_unit": overall_ci.get("resampling_unit", "observation"),
         "mean_score": overall_ci["mean"],
         "ci_95": [overall_ci["ci_low"], overall_ci["ci_high"]],
         "std": overall_ci["std"],

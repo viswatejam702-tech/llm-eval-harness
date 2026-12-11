@@ -1,0 +1,37 @@
+schema_version: "1.0.0"
+benchmark_id: aegis_coding_reasoning_tools
+version: "1.0.0"
+task_type: verifiable_execution_and_tools
+title: Verifiable Python Coding, Reasoning, and Tool-Schema Suite
+research_question: >-
+  Does post-training tuning preserve deterministic code execution inside isolated Python -I
+  sandboxes, exact arithmetic reasoning, and strict JSON tool-call formatting?
+hypothesis: >-
+  Verifiable execution slices detect structural formatting and sandbox regressions cleanly
+  with zero subjective LLM-judge noise.
+dataset_id: aegis_post_train_suite
+dataset_split: test
+dimensions:
+  - coding
+  - reasoning_math
+  - tool_use
+  - instruction_following
+seeds: [42, 7]
+decoding:
+  temperature: 0.0
+  top_p: 1.0
+  max_new_tokens: 64
+prompt:
+  template_id: aegis_verifiable
+  template_version: "1.0.0"
+  prompt_template: "{prompt}"
+regression_thresholds:
+  coding: -0.02
+  tool_use: -0.02
+  reasoning_math: -0.03
+estimands:
+  - metric_name: pass_rate
+    estimand_definition: Binary verifiable pass rate over sandboxed unit tests, exact numbers, and JSON schemas.
+    unit_of_analysis: item_seed_cluster
+    practical_significance_delta: 0.03
+evaluator_version: aegis-eval-3.1

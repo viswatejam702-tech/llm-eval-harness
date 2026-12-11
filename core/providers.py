@@ -7,15 +7,14 @@ and any OpenAI-compatible endpoint (vLLM, LM Studio, Together AI, Groq, etc.)
 
 from __future__ import annotations
 
-import asyncio
-import json
 import logging
 import os
+import re
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 import httpx
 from dotenv import load_dotenv
@@ -31,6 +30,11 @@ class ProviderType(str, Enum):
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
     GEMINI = "gemini"
+    DEEPSEEK = "deepseek"
+    XAI = "xai"
+    MISTRAL = "mistral"
+    QWEN = "qwen"
+    OPENROUTER = "openrouter"
     OLLAMA = "ollama"
     HUGGINGFACE = "huggingface"
     OPENAI_COMPATIBLE = "openai_compatible"
@@ -248,7 +252,7 @@ class GeminiProvider(BaseLLMProvider):
     async def generate_multi_turn(self, messages: List[Dict[str, str]], **kwargs) -> LLMResponse:
         client = await self._get_client()
         api_key = self.config.api_key or os.getenv("GEMINI_API_KEY", "")
-        model = self.config.model
+        model = self.config.model.removeprefix("models/")
 
         contents = []
         for msg in messages:
@@ -415,12 +419,27 @@ class HuggingFaceProvider(BaseLLMProvider):
 # ─── OpenAI-Compatible Provider ──────────────────────────────────────────────
 
 class OpenAICompatibleProvider(OpenAIProvider):
-    """Any OpenAI-compatible endpoint (vLLM, LM Studio, Together AI, Groq, etc.)
-    Just set base_url and (optionally) api_key in config."""
+    """Any OpenAI-compatible endpoint (DeepSeek, xAI Grok, Mistral, Qwen, OpenRouter, vLLM, Groq, etc.)."""
+
+    _PRESETS = {
+        "deepseek": ("https://api.deepseek.com/v1", "DEEPSEEK_API_KEY"),
+        "xai": ("https://api.x.ai/v1", "XAI_API_KEY"),
+        "mistral": ("https://api.mistral.ai/v1", "MISTRAL_API_KEY"),
+        "qwen": ("https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "DASHSCOPE_API_KEY"),
+        "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    }
 
     async def generate_multi_turn(self, messages: List[Dict[str, str]], **kwargs) -> LLMResponse:
+        ptype = self.config.provider_type.value
+        preset = self._PRESETS.get(ptype)
+        if preset:
+            default_url, env_key = preset
+            if not self.config.base_url:
+                self.config.base_url = default_url
+            if not self.config.api_key:
+                self.config.api_key = os.getenv(env_key, "")
         result = await super().generate_multi_turn(messages, **kwargs)
-        result.provider = "openai_compatible"
+        result.provider = ptype
         return result
 
 
@@ -430,6 +449,11 @@ _PROVIDER_MAP = {
     ProviderType.OPENAI: OpenAIProvider,
     ProviderType.ANTHROPIC: AnthropicProvider,
     ProviderType.GEMINI: GeminiProvider,
+    ProviderType.DEEPSEEK: OpenAICompatibleProvider,
+    ProviderType.XAI: OpenAICompatibleProvider,
+    ProviderType.MISTRAL: OpenAICompatibleProvider,
+    ProviderType.QWEN: OpenAICompatibleProvider,
+    ProviderType.OPENROUTER: OpenAICompatibleProvider,
     ProviderType.OLLAMA: OllamaProvider,
     ProviderType.HUGGINGFACE: HuggingFaceProvider,
     ProviderType.OPENAI_COMPATIBLE: OpenAICompatibleProvider,

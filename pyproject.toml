@@ -1,3 +1,30 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aegis-research-lab"
+version = "3.1.0"
+description = "Reproducible LLM evaluation, measurement science, and post-training regression observability platform."
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2.7.0",
+    "fastapi>=0.115.0",
+    "sqlalchemy>=2.0.0",
+    "duckdb>=1.0.0",
+    "pyarrow>=15.0.0",
+    "pyyaml>=6.0.0",
+]
+
+[project.optional-dependencies]
+workspace = ["research-core>=0.1.0"]
+
+[project.scripts]
+aegis = "aegis_lab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["aegis_lab*", "core*", "benchmarks*", "serving*", "redteam*"]
+
 [tool.ruff]
 line-length = 120
 target-version = "py310"

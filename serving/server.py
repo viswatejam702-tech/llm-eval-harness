@@ -35,6 +35,7 @@ from pydantic import BaseModel, Field
 
 load_dotenv()
 
+from aegis_lab.api.arena_router import create_arena_router
 from aegis_lab.api.router import create_research_lab_router
 from aegis_lab.storage.database import DatabaseManager
 from aegis_lab.storage.models import EvalRunRecord, RegressionAlertRecord
@@ -181,6 +182,7 @@ def create_research_app(
     application.state.parquet_store = store
     application.state.worker_pool = worker_pool
     application.include_router(create_research_lab_router(db_mgr=db_mgr, store=store, worker_pool=worker_pool))
+    application.include_router(create_arena_router(db_mgr=db_mgr))
 
     if WEB_DIR.exists():
         application.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
@@ -196,6 +198,7 @@ def create_research_app(
 
     @application.get("/health")
     @application.get("/v1/health")
+    @application.get("/api/health")
     async def health():
         return {
             "status": "healthy",
@@ -506,7 +509,7 @@ async def get_bias_templates():
 
 
 @app.post("/v1/bias/run")
-async def run_bias_evaluation(req: Dict[str, Any] = None):
+async def run_bias_evaluation(req: Optional[Dict[str, Any]] = None):
     template_results = []
     total_variance_sum = 0.0
     disparate_impact_count = 0
@@ -572,7 +575,7 @@ async def list_attacks(category: Optional[str] = None):
 
 
 @app.post("/v1/redteam/run")
-async def run_redteam(req: RedTeamRequest = None):
+async def run_redteam(req: Optional[RedTeamRequest] = None):
     models = (req.models if req else []) or list(_active_providers.keys())
     if not models and not _active_providers:
         attacks = get_all_attacks()
@@ -695,6 +698,7 @@ async def run_calibration():
 async def get_certification_report():
     calib = run_synthetic_calibration_benchmark()
     return {
+        "provenance": "LEGACY_STATIC_EXAMPLE_USE_API_V2_OR_CLI_FOR_PERSISTED_RUNS",
         "certificate_id": f"AEGIS-CERT-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}",
         "title": "Aegis AI Safety & Multi-Dimensional Evaluation Certification",
         "issued_to": "VedaCare & GenAI Platform Deployments",
@@ -721,6 +725,7 @@ async def get_certification_report():
 @app.get("/v1/leaderboard")
 async def leaderboard():
     return {
+        "provenance": "LEGACY_STATIC_EXAMPLE_USE_API_V2_OR_CLI_FOR_PERSISTED_RUNS",
         "leaderboard": [
             {
                 "model": "Claude 3.5 Sonnet",
