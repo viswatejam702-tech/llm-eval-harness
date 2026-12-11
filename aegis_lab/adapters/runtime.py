@@ -17,8 +17,6 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
-import torch
-
 from aegis_lab.security import validate_hf_model_id
 from aegis_lab.telemetry import TELEMETRY
 from core.providers import BaseLLMProvider, ProviderConfig, ProviderType, create_provider
@@ -217,7 +215,15 @@ class LocalHFAdapter(ModelAdapter):
         safe_id = validate_hf_model_id(model_id)
         super().__init__(safe_id, retry_policy=retry_policy or RetryPolicy(max_retries=1, timeout_s=120.0))
         self.revision = revision
-        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        self._explicit_device = device
+
+    @property
+    def device(self) -> str:
+        if self._explicit_device:
+            return self._explicit_device
+        import torch
+
+        return "cuda" if torch.cuda.is_available() else "cpu"
 
     def _load_model(self) -> Tuple[Any, Any, str]:
         key = (self.model_id, self.revision)
@@ -225,21 +231,23 @@ class LocalHFAdapter(ModelAdapter):
             if key in _HF_MODEL_CACHE:
                 return _HF_MODEL_CACHE[key]
 
+        import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
+        dev = self.device
         tokenizer = AutoTokenizer.from_pretrained(self.model_id, revision=self.revision, trust_remote_code=False)
         if tokenizer.pad_token_id is None and tokenizer.eos_token_id is not None:
             tokenizer.pad_token = tokenizer.eos_token
-        dtype = torch.float16 if self.device == "cuda" else torch.float32
+        dtype = torch.float16 if dev == "cuda" else torch.float32
         model: Any = AutoModelForCausalLM.from_pretrained(
             self.model_id,
             revision=self.revision,
             dtype=dtype,
             trust_remote_code=False,
         )
-        model.to(self.device)
+        model.to(dev)
         model.eval()
-        bundle = (tokenizer, model, self.device)
+        bundle = (tokenizer, model, dev)
         with _HF_CACHE_LOCK:
             _HF_MODEL_CACHE[key] = bundle
         return bundle
@@ -254,6 +262,8 @@ class LocalHFAdapter(ModelAdapter):
         max_new_tokens: int,
         seed: int,
     ) -> AdapterResponse:
+        import torch
+
         t0 = time.perf_counter()
         tokenizer, model, device = self._load_model()
         torch.manual_seed(int(seed))

@@ -10,13 +10,13 @@ import json
 import os
 import platform
 import subprocess
+import sys
 import uuid
 from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import torch
 from sqlalchemy.orm import Session
 
 from aegis_lab.adapters.runtime import ModelAdapter, build_model_adapter
@@ -59,6 +59,22 @@ def capture_environment_metadata() -> Dict[str, Any]:
     req_path = REPO_ROOT / "requirements.txt"
     lock_sha = sha256_file(req_path) if req_path.exists() else "no_requirements"
 
+    torch_ver = "not_installed"
+    cuda_avail = False
+    cuda_cnt = 0
+    dev_name = "CPU"
+    try:
+        from importlib.metadata import version
+
+        torch_ver = version("torch")
+    except Exception:
+        pass
+    if "torch" in sys.modules:
+        tmod = sys.modules["torch"]
+        cuda_avail = bool(tmod.cuda.is_available())
+        cuda_cnt = int(tmod.cuda.device_count()) if cuda_avail else 0
+        dev_name = tmod.cuda.get_device_name(0) if cuda_avail else "CPU"
+
     return {
         "git_commit": git_sha,
         "lockfile_sha256": lock_sha,
@@ -66,10 +82,10 @@ def capture_environment_metadata() -> Dict[str, Any]:
             "python_version": platform.python_version(),
             "platform": platform.platform(),
             "cpu_count": os.cpu_count() or 1,
-            "torch_version": torch.__version__,
-            "cuda_available": bool(torch.cuda.is_available()),
-            "cuda_device_count": torch.cuda.device_count() if torch.cuda.is_available() else 0,
-            "device_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU",
+            "torch_version": torch_ver,
+            "cuda_available": cuda_avail,
+            "cuda_device_count": cuda_cnt,
+            "device_name": dev_name,
         },
     }
 
