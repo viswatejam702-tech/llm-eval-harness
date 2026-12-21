@@ -117,6 +117,24 @@ async def _auto_discover_providers():
         except Exception as e:
             logger.warning(f"Failed to auto-register Gemini: {e}")
 
+    # 3b. Check Groq, DeepSeek, OpenRouter, Mistral, xAI (fast/free-tier compatible APIs)
+    extra_api_providers = [
+        (ProviderType.GROQ, "GROQ_API_KEY", "llama-3.3-70b-versatile"),
+        (ProviderType.DEEPSEEK, "DEEPSEEK_API_KEY", "deepseek-chat"),
+        (ProviderType.OPENROUTER, "OPENROUTER_API_KEY", "openrouter/auto"),
+        (ProviderType.MISTRAL, "MISTRAL_API_KEY", "mistral-small-latest"),
+        (ProviderType.XAI, "XAI_API_KEY", "grok-2-latest"),
+    ]
+    for ptype, env_name, default_model in extra_api_providers:
+        key_val = os.getenv(env_name, "").strip()
+        if key_val and not key_val.startswith("your-"):
+            try:
+                cfg = ProviderConfig(provider_type=ptype, model=default_model, api_key=key_val)
+                _active_providers[cfg.display_name()] = create_provider(cfg)
+                logger.info(f"Auto-registered {ptype.value} ({default_model}) from {env_name}.")
+            except Exception as e:
+                logger.warning(f"Failed to auto-register {ptype.value}: {e}")
+
     # 4. Check Ollama Local
     ollama_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
     try:
@@ -163,7 +181,7 @@ def create_research_app(
     application = FastAPI(
         title="Aegis Research Lab — Post-Training LLM Evaluation & Observability",
         description="Reproducible post-training evaluation, statistical measurement, regression analysis, and observability platform",
-        version="3.0.0",
+        version="3.1.0",
         lifespan=_app_lifespan,
     )
     allowed_origins_env = os.getenv(
@@ -203,7 +221,7 @@ def create_research_app(
         return {
             "status": "healthy",
             "service": "Aegis Research Lab",
-            "version": "3.0.0",
+            "version": "3.1.0",
             "active_providers": list(_active_providers.keys()),
             "suites": {
                 "factuality_100": len(get_factuality_100()),
