@@ -111,7 +111,7 @@ async def _auto_discover_providers():
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     if gemini_key and not gemini_key.startswith("your-"):
         try:
-            cfg = ProviderConfig(provider_type=ProviderType.GEMINI, model="gemini-2.5-flash", api_key=gemini_key)
+            cfg = ProviderConfig(provider_type=ProviderType.GEMINI, model="gemini-flash-latest", api_key=gemini_key)
             _active_providers[cfg.display_name()] = create_provider(cfg)
             logger.info("Auto-registered Google Gemini from environment.")
         except Exception as e:
@@ -119,7 +119,7 @@ async def _auto_discover_providers():
 
     # 3b. Check Groq, DeepSeek, OpenRouter, Mistral, xAI (fast/free-tier compatible APIs)
     extra_api_providers = [
-        (ProviderType.GROQ, "GROQ_API_KEY", "llama-3.3-70b-versatile"),
+        (ProviderType.GROQ, "GROQ_API_KEY", "openai/gpt-oss-20b"),
         (ProviderType.DEEPSEEK, "DEEPSEEK_API_KEY", "deepseek-chat"),
         (ProviderType.OPENROUTER, "OPENROUTER_API_KEY", "openrouter/auto"),
         (ProviderType.MISTRAL, "MISTRAL_API_KEY", "mistral-small-latest"),
