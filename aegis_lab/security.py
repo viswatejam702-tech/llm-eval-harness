@@ -21,8 +21,47 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Deque, Dict, Iterable, List, Optional, Tuple
 
-ROLES = ("viewer", "researcher", "admin")
-ROLE_RANK = {"viewer": 1, "researcher": 2, "admin": 3}
+from urllib.parse import urlparse
+import ipaddress
+
+ROLES = ("viewer", "evaluator", "researcher", "admin", "owner")
+ROLE_RANK = {"viewer": 1, "evaluator": 2, "researcher": 3, "admin": 4, "owner": 5}
+
+_BLOCKED_METADATA_HOSTS = frozenset({
+    "169.254.169.254",
+    "metadata.google.internal",
+    "metadata.internal",
+})
+
+
+def validate_model_endpoint_url(url: str, *, allow_localhost: bool = True) -> Tuple[bool, Optional[str]]:
+    """
+    SSRF guard for user-supplied custom model endpoints.
+    Blocks non-HTTP(S) schemes, cloud metadata services, and link-local addresses.
+    """
+    raw = (url or "").strip()
+    if not raw:
+        return False, "Endpoint URL is required."
+    try:
+        parsed = urlparse(raw)
+    except Exception:
+        return False, "Invalid URL format."
+    if parsed.scheme not in ("http", "https"):
+        return False, f"Unsupported scheme '{parsed.scheme}'; only http/https allowed."
+    host = (parsed.hostname or "").strip().lower()
+    if not host:
+        return False, "Missing hostname in endpoint URL."
+    if host in _BLOCKED_METADATA_HOSTS:
+        return False, f"Blocked cloud metadata host '{host}'."
+    if not allow_localhost and host in ("localhost", "127.0.0.1", "::1"):
+        return False, "Localhost endpoints are disabled in this environment."
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+            return False, f"Blocked reserved IP address '{host}'."
+    except ValueError:
+        pass
+    return True, None
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 

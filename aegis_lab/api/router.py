@@ -53,6 +53,7 @@ from aegis_lab.workers.runner import (
     execute_eval_run,
     recover_orphaned_runs,
 )
+from aegis_lab.safety.owasp_taxonomy import get_category as get_owasp_category, get_taxonomy_dict
 from core.calibration import compute_cohens_kappa
 
 
@@ -779,5 +780,17 @@ def create_research_lab_router(
                 for a in rows
             ]
         }
+
+    @router.get("/safety/taxonomy")
+    def list_safety_taxonomy() -> Dict[str, Any]:
+        return get_taxonomy_dict()
+
+    @router.get("/safety/taxonomy/{code_or_slug}")
+    def get_safety_taxonomy_item(code_or_slug: str) -> Dict[str, Any]:
+        item = get_owasp_category(code_or_slug)
+        if item is None:
+            raise HTTPException(status_code=404, detail=f"OWASP category '{code_or_slug}' not found.")
+        from dataclasses import asdict
+        return {"category": asdict(item)}
 
     return router
