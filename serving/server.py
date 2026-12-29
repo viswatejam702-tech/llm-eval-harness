@@ -934,3 +934,69 @@ async def get_safety_dossier_html(
     )
     return AegisReportGenerator.render_html_scorecard(dossier)
 
+
+# ─── Independent Auth & Autopilot Agent Routes (/api/v2/auth/*, /intent, /research) ───
+
+@app.get("/api/v2/auth/config")
+async def aegis_auth_config():
+    client_id = (os.getenv("AEGIS_GOOGLE_CLIENT_ID") or os.getenv("GOOGLE_CLIENT_ID") or "").strip()
+    return {"google_enabled": bool(client_id), "google_client_id": client_id or None}
+
+
+@app.post("/api/v2/auth/register", status_code=201)
+async def aegis_auth_register(request: Request):
+    from serving.auth import AegisRegisterRequest, register_user
+    body = await request.json()
+    req = AegisRegisterRequest(**body)
+    try:
+        return register_user(req)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
+@app.post("/api/v2/auth/login")
+async def aegis_auth_login(request: Request):
+    from serving.auth import AegisLoginRequest, authenticate_user
+    body = await request.json()
+    req = AegisLoginRequest(**body)
+    res = authenticate_user(req)
+    if not res:
+        raise HTTPException(status_code=401, detail="Invalid credentials.")
+    return res
+
+
+@app.post("/api/v2/auth/google")
+async def aegis_auth_google(request: Request):
+    from serving.auth import verify_google_id_token
+    body = await request.json()
+    id_token = (body.get("id_token") or "").strip()
+    if not id_token:
+        raise HTTPException(status_code=400, detail="Missing id_token.")
+    try:
+        return verify_google_id_token(id_token)
+    except RuntimeError:
+        raise HTTPException(
+            status_code=503,
+            detail="Google Sign-In is not configured yet. Add AEGIS_GOOGLE_CLIENT_ID to server environment variables.",
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc))
+    except Exception:
+        raise HTTPException(status_code=401, detail="Google ID token verification failed.")
+
+
+@app.post("/api/v2/intent/parse")
+async def aegis_parse_intent(request: Request):
+    from serving.autopilot import EvaluationIntentRequest, parse_evaluation_intent
+    body = await request.json()
+    req = EvaluationIntentRequest(**body)
+    return parse_evaluation_intent(req.raw_prompt).model_dump()
+
+
+@app.post("/api/v2/research/search")
+async def aegis_research_search(request: Request):
+    from serving.autopilot import ResearchSearchRequest, search_research
+    body = await request.json()
+    req = ResearchSearchRequest(**body)
+    return search_research(req).model_dump()
+
