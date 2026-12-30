@@ -1000,3 +1000,63 @@ async def aegis_research_search(request: Request):
     req = ResearchSearchRequest(**body)
     return search_research(req).model_dump()
 
+
+@app.post("/api/v2/agent/run")
+async def aegis_agent_run(request: Request):
+    from serving.agent_harness import AgentRunRequest, run_agent_harness
+    body = await request.json()
+    req = AgentRunRequest(**body)
+    try:
+        return run_agent_harness(req).model_dump()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/api/v2/harness-lift/results")
+async def aegis_harness_lift_results():
+    from serving.harness_lift import load_saved_results
+    return load_saved_results()
+
+
+@app.post("/api/v2/harness-lift/run")
+async def aegis_harness_lift_run():
+    from serving.harness_lift import run_harness_lift_local
+    return run_harness_lift_local()
+
+
+@app.get("/api/v2/runs/trace")
+async def aegis_list_traced_runs(
+    limit: int = Query(20, ge=1, le=100),
+    mode: Optional[str] = Query(None),
+    model: Optional[str] = Query(None),
+):
+    from serving.observability import PRICING_LAST_UPDATED, list_runs
+    return {
+        "pricing_last_updated": PRICING_LAST_UPDATED,
+        "cost_is_estimate": True,
+        "runs": list_runs(limit=limit, mode=mode, model=model),
+    }
+
+
+@app.get("/runs", response_class=HTMLResponse)
+async def aegis_runs_page():
+    html = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Aegis Harness — Run Observability</title>
+<style>body{background:#050505;color:#F5F5F5;font-family:Inter,system-ui,sans-serif;margin:0;padding:28px}
+table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}
+th,td{border:1px solid #262D37;padding:8px 10px;text-align:left}th{background:#0B0B0C;color:#FF7A1A}
+select,button{background:#171717;color:#F5F5F5;border:1px solid #262D37;border-radius:6px;padding:6px 10px;margin-right:8px}
+a{color:#FF7A1A}</style></head><body>
+<h1>Aegis Harness — Last 20 Runs (Cost &amp; Observability)</h1>
+<p style="color:#929292">All costs are <strong>estimates</strong> from the dated pricing table. <a href="/">← Back to Lab</a></p>
+<div><select id="mode"><option value="">All modes</option><option value="agent_harness">agent_harness</option><option value="harness_lift">harness_lift</option></select>
+<button onclick="loadRuns()">Refresh</button></div>
+<table><thead><tr><th>Run ID</th><th>Mode</th><th>Provider / Model</th><th>Tokens</th><th>Est. Cost (USD)</th><th>Latency (ms)</th><th>Tools</th><th>Repairs</th><th>Status</th></tr></thead>
+<tbody id="tb"></tbody></table>
+<script>async function loadRuns(){const m=document.getElementById('mode').value;
+const r=await fetch('/api/v2/runs/trace?limit=20'+(m?'&mode='+encodeURIComponent(m):''));
+const d=await r.json();const tb=document.getElementById('tb');tb.innerHTML='';
+(d.runs||[]).forEach(x=>{const tr=document.createElement('tr');
+tr.innerHTML=`<td>${x.run_id}</td><td>${x.mode}</td><td>${x.provider}/${x.model}</td><td>${x.total_tokens}</td><td>$${Number(x.estimated_cost_usd).toFixed(6)}</td><td>${x.latency_ms}</td><td>${x.tool_calls}</td><td>${x.repairs}</td><td>${x.status}</td>`;
+tb.appendChild(tr);});}loadRuns();</script></body></html>"""
+    return HTMLResponse(content=html)
+

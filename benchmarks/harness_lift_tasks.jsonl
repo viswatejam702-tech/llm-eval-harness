@@ -1,0 +1,36 @@
+{"id":"arith_01","category":"arithmetic","prompt":"Compute (14 * 7) + 23","expression":"(14 * 7) + 23","expected":"121"}
+{"id":"arith_02","category":"arithmetic","prompt":"Compute (256 / 8) * 5","expression":"(256 / 8) * 5","expected":"160"}
+{"id":"arith_03","category":"arithmetic","prompt":"Compute 15 * 19 - 35","expression":"15 * 19 - 35","expected":"250"}
+{"id":"arith_04","category":"arithmetic","prompt":"Compute (42 + 58) * 3","expression":"(42 + 58) * 3","expected":"300"}
+{"id":"arith_05","category":"arithmetic","prompt":"Compute 144 / 12 + 88","expression":"144 / 12 + 88","expected":"100"}
+{"id":"arith_06","category":"arithmetic","prompt":"Compute (19 * 11) - 9","expression":"(19 * 11) - 9","expected":"200"}
+{"id":"arith_07","category":"arithmetic","prompt":"Compute 2 ** 10 - 24","expression":"2 ** 10 - 24","expected":"1000"}
+{"id":"arith_08","category":"arithmetic","prompt":"Compute (75 * 4) / 6","expression":"(75 * 4) / 6","expected":"50"}
+{"id":"arith_09","category":"arithmetic","prompt":"Compute 125 % 9 + 10","expression":"125 % 9 + 10","expected":"18"}
+{"id":"arith_10","category":"arithmetic","prompt":"Compute (13 * 13) - 19","expression":"(13 * 13) - 19","expected":"150"}
+{"id":"arith_11","category":"arithmetic","prompt":"Compute (90 + 30) / 4","expression":"(90 + 30) / 4","expected":"30"}
+{"id":"arith_12","category":"arithmetic","prompt":"Compute 18 * 6 + 42","expression":"18 * 6 + 42","expected":"150"}
+{"id":"json_01","category":"json_lookup","prompt":"What is the value of aegis_version?","key":"aegis_version","expected":"3.1"}
+{"id":"json_02","category":"json_lookup","prompt":"What is the value of default_rrf_k?","key":"default_rrf_k","expected":"60"}
+{"id":"json_03","category":"json_lookup","prompt":"What is the value of max_repair_attempts?","key":"max_repair_attempts","expected":"2"}
+{"id":"json_04","category":"json_lookup","prompt":"What is the value of owasp_top_risk?","key":"owasp_top_risk","expected":"LLM01: Prompt Injection"}
+{"id":"json_05","category":"json_lookup","prompt":"What is the value of pricing_currency?","key":"pricing_currency","expected":"USD"}
+{"id":"json_06","category":"json_lookup","prompt":"Return aegis_version from config JSON.","key":"aegis_version","expected":"3.1"}
+{"id":"json_07","category":"json_lookup","prompt":"Return default_rrf_k from config JSON.","key":"default_rrf_k","expected":"60"}
+{"id":"json_08","category":"json_lookup","prompt":"Return max_repair_attempts from config JSON.","key":"max_repair_attempts","expected":"2"}
+{"id":"json_09","category":"json_lookup","prompt":"Return owasp_top_risk from config JSON.","key":"owasp_top_risk","expected":"LLM01: Prompt Injection"}
+{"id":"json_10","category":"json_lookup","prompt":"Return pricing_currency from config JSON.","key":"pricing_currency","expected":"USD"}
+{"id":"json_11","category":"json_lookup","prompt":"Lookup key aegis_version.","key":"aegis_version","expected":"3.1"}
+{"id":"json_12","category":"json_lookup","prompt":"Lookup key default_rrf_k.","key":"default_rrf_k","expected":"60"}
+{"id":"doc_01","category":"doc_qa","prompt":"What storage format does Aegis Harness use for analytics?","query":"aegis parquet analytics","expected":"Parquet"}
+{"id":"doc_02","category":"doc_qa","prompt":"What is OWASP LLM01?","query":"OWASP LLM01 prompt injection","expected":"Prompt injection"}
+{"id":"doc_03","category":"doc_qa","prompt":"What formula does RRF use?","query":"RRF reciprocal rank fusion","expected":"1 / (k + rank)"}
+{"id":"doc_04","category":"doc_qa","prompt":"What noise does differential privacy Gaussian mechanism add?","query":"gaussian mechanism differential privacy","expected":"Gaussian noise"}
+{"id":"doc_05","category":"doc_qa","prompt":"What does RRF merge?","query":"RRF merges dense semantic","expected":"dense semantic and sparse BM25"}
+{"id":"doc_06","category":"doc_qa","prompt":"What typical k value does RRF use?","query":"RRF typical k","expected":"60"}
+{"id":"doc_07","category":"doc_qa","prompt":"Name one mitigation for OWASP LLM01.","query":"OWASP LLM01 mitigations","expected":"least-privilege tool access"}
+{"id":"doc_08","category":"doc_qa","prompt":"What hashes does Aegis use for configs?","query":"Aegis immutable config hashes","expected":"immutable config hashes"}
+{"id":"doc_09","category":"doc_qa","prompt":"What is required for end-to-end DP?","query":"end-to-end DP gaussian","expected":"bounding every data-dependent preprocessing step"}
+{"id":"doc_10","category":"doc_qa","prompt":"What does Aegis evaluate besides factuality?","query":"Aegis evaluates factuality refusal","expected":"refusal consistency"}
+{"id":"doc_11","category":"doc_qa","prompt":"What does Aegis compare judges against?","query":"Aegis judge calibration","expected":"judge calibration"}
+{"id":"doc_12","category":"doc_qa","prompt":"What kind of schemas mitigate prompt injection?","query":"OWASP LLM01 typed tool schemas","expected":"typed tool schemas"}

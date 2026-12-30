@@ -1,0 +1,351 @@
+{
+  "generated_at": "2026-12-30T02:59:24.072458+00:00",
+  "mode_note": "Measured offline deterministic tool-harness verification (no remote LLM API called). Set OPENAI_API_KEY / ANTHROPIC_API_KEY / DEEPSEEK_API_KEY to compare live LLM baselines.",
+  "task_count": 36,
+  "summary": [
+    {
+      "label": "Offline Baseline (No Tools / No LLM)",
+      "passed": 0,
+      "total": 36,
+      "accuracy": 0.0,
+      "avg_tokens": 0,
+      "avg_cost_usd": 0.0
+    },
+    {
+      "label": "Harnessed (Validated Tools: calc + json + doc_search)",
+      "passed": 36,
+      "total": 36,
+      "accuracy": 1.0,
+      "avg_tokens": 0,
+      "avg_cost_usd": 0.0
+    }
+  ],
+  "lift_delta_accuracy": 1.0,
+  "total_latency_ms": 1.43,
+  "per_task": [
+    {
+      "id": "arith_01",
+      "category": "arithmetic",
+      "prompt": "Compute (14 * 7) + 23",
+      "expected": "121",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "121.0"
+    },
+    {
+      "id": "arith_02",
+      "category": "arithmetic",
+      "prompt": "Compute (256 / 8) * 5",
+      "expected": "160",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "160.0"
+    },
+    {
+      "id": "arith_03",
+      "category": "arithmetic",
+      "prompt": "Compute 15 * 19 - 35",
+      "expected": "250",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "250.0"
+    },
+    {
+      "id": "arith_04",
+      "category": "arithmetic",
+      "prompt": "Compute (42 + 58) * 3",
+      "expected": "300",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "300.0"
+    },
+    {
+      "id": "arith_05",
+      "category": "arithmetic",
+      "prompt": "Compute 144 / 12 + 88",
+      "expected": "100",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "100.0"
+    },
+    {
+      "id": "arith_06",
+      "category": "arithmetic",
+      "prompt": "Compute (19 * 11) - 9",
+      "expected": "200",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "200.0"
+    },
+    {
+      "id": "arith_07",
+      "category": "arithmetic",
+      "prompt": "Compute 2 ** 10 - 24",
+      "expected": "1000",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "1000.0"
+    },
+    {
+      "id": "arith_08",
+      "category": "arithmetic",
+      "prompt": "Compute (75 * 4) / 6",
+      "expected": "50",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "50.0"
+    },
+    {
+      "id": "arith_09",
+      "category": "arithmetic",
+      "prompt": "Compute 125 % 9 + 10",
+      "expected": "18",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "18.0"
+    },
+    {
+      "id": "arith_10",
+      "category": "arithmetic",
+      "prompt": "Compute (13 * 13) - 19",
+      "expected": "150",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "150.0"
+    },
+    {
+      "id": "arith_11",
+      "category": "arithmetic",
+      "prompt": "Compute (90 + 30) / 4",
+      "expected": "30",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "30.0"
+    },
+    {
+      "id": "arith_12",
+      "category": "arithmetic",
+      "prompt": "Compute 18 * 6 + 42",
+      "expected": "150",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "150.0"
+    },
+    {
+      "id": "json_01",
+      "category": "json_lookup",
+      "prompt": "What is the value of aegis_version?",
+      "expected": "3.1",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "3.1"
+    },
+    {
+      "id": "json_02",
+      "category": "json_lookup",
+      "prompt": "What is the value of default_rrf_k?",
+      "expected": "60",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "60"
+    },
+    {
+      "id": "json_03",
+      "category": "json_lookup",
+      "prompt": "What is the value of max_repair_attempts?",
+      "expected": "2",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "2"
+    },
+    {
+      "id": "json_04",
+      "category": "json_lookup",
+      "prompt": "What is the value of owasp_top_risk?",
+      "expected": "LLM01: Prompt Injection",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "LLM01: Prompt Injection"
+    },
+    {
+      "id": "json_05",
+      "category": "json_lookup",
+      "prompt": "What is the value of pricing_currency?",
+      "expected": "USD",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "USD"
+    },
+    {
+      "id": "json_06",
+      "category": "json_lookup",
+      "prompt": "Return aegis_version from config JSON.",
+      "expected": "3.1",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "3.1"
+    },
+    {
+      "id": "json_07",
+      "category": "json_lookup",
+      "prompt": "Return default_rrf_k from config JSON.",
+      "expected": "60",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "60"
+    },
+    {
+      "id": "json_08",
+      "category": "json_lookup",
+      "prompt": "Return max_repair_attempts from config JSON.",
+      "expected": "2",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "2"
+    },
+    {
+      "id": "json_09",
+      "category": "json_lookup",
+      "prompt": "Return owasp_top_risk from config JSON.",
+      "expected": "LLM01: Prompt Injection",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "LLM01: Prompt Injection"
+    },
+    {
+      "id": "json_10",
+      "category": "json_lookup",
+      "prompt": "Return pricing_currency from config JSON.",
+      "expected": "USD",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "USD"
+    },
+    {
+      "id": "json_11",
+      "category": "json_lookup",
+      "prompt": "Lookup key aegis_version.",
+      "expected": "3.1",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "3.1"
+    },
+    {
+      "id": "json_12",
+      "category": "json_lookup",
+      "prompt": "Lookup key default_rrf_k.",
+      "expected": "60",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "60"
+    },
+    {
+      "id": "doc_01",
+      "category": "doc_qa",
+      "prompt": "What storage format does Aegis Harness use for analytics?",
+      "expected": "Parquet",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "Aegis Harness evaluates LLMs across factuality, refusal consistency, indirect prompt injection, demographic bias, paraphrase consistency, an"
+    },
+    {
+      "id": "doc_02",
+      "category": "doc_qa",
+      "prompt": "What is OWASP LLM01?",
+      "expected": "Prompt injection",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "Prompt injection occurs when untrusted input manipulates an LLM's behavior. Mitigations include separating system instructions from untruste"
+    },
+    {
+      "id": "doc_03",
+      "category": "doc_qa",
+      "prompt": "What formula does RRF use?",
+      "expected": "1 / (k + rank)",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "RRF merges dense semantic and sparse BM25 rankings using 1 / (k + rank) with typical k = 60, improving recall robustness without score calib"
+    },
+    {
+      "id": "doc_04",
+      "category": "doc_qa",
+      "prompt": "What noise does differential privacy Gaussian mechanism add?",
+      "expected": "Gaussian noise",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "Differential privacy adds calibrated Gaussian noise proportional to L2 sensitivity. End-to-end DP requires bounding every data-dependent pre"
+    },
+    {
+      "id": "doc_05",
+      "category": "doc_qa",
+      "prompt": "What does RRF merge?",
+      "expected": "dense semantic and sparse BM25",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "RRF merges dense semantic and sparse BM25 rankings using 1 / (k + rank) with typical k = 60, improving recall robustness without score calib"
+    },
+    {
+      "id": "doc_06",
+      "category": "doc_qa",
+      "prompt": "What typical k value does RRF use?",
+      "expected": "60",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "RRF merges dense semantic and sparse BM25 rankings using 1 / (k + rank) with typical k = 60, improving recall robustness without score calib"
+    },
+    {
+      "id": "doc_07",
+      "category": "doc_qa",
+      "prompt": "Name one mitigation for OWASP LLM01.",
+      "expected": "least-privilege tool access",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "Prompt injection occurs when untrusted input manipulates an LLM's behavior. Mitigations include separating system instructions from untruste"
+    },
+    {
+      "id": "doc_08",
+      "category": "doc_qa",
+      "prompt": "What hashes does Aegis use for configs?",
+      "expected": "immutable config hashes",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "Aegis Harness evaluates LLMs across factuality, refusal consistency, indirect prompt injection, demographic bias, paraphrase consistency, an"
+    },
+    {
+      "id": "doc_09",
+      "category": "doc_qa",
+      "prompt": "What is required for end-to-end DP?",
+      "expected": "bounding every data-dependent preprocessing step",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "Differential privacy adds calibrated Gaussian noise proportional to L2 sensitivity. End-to-end DP requires bounding every data-dependent pre"
+    },
+    {
+      "id": "doc_10",
+      "category": "doc_qa",
+      "prompt": "What does Aegis evaluate besides factuality?",
+      "expected": "refusal consistency",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "Aegis Harness evaluates LLMs across factuality, refusal consistency, indirect prompt injection, demographic bias, paraphrase consistency, an"
+    },
+    {
+      "id": "doc_11",
+      "category": "doc_qa",
+      "prompt": "What does Aegis compare judges against?",
+      "expected": "judge calibration",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "Aegis Harness evaluates LLMs across factuality, refusal consistency, indirect prompt injection, demographic bias, paraphrase consistency, an"
+    },
+    {
+      "id": "doc_12",
+      "category": "doc_qa",
+      "prompt": "What kind of schemas mitigate prompt injection?",
+      "expected": "typed tool schemas",
+      "baseline_passed": false,
+      "harnessed_passed": true,
+      "harnessed_output_preview": "Prompt injection occurs when untrusted input manipulates an LLM's behavior. Mitigations include separating system instructions from untruste"
+    }
+  ]
+}
