@@ -135,24 +135,40 @@ async def _auto_discover_providers():
             except Exception as e:
                 logger.warning(f"Failed to auto-register {ptype.value}: {e}")
 
-    # 4. Check Ollama Local
-    ollama_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-    try:
-        async with httpx.AsyncClient(timeout=2.0) as client:
-            r = await client.get(f"{ollama_url}/api/tags")
-            if r.status_code == 200:
-                data = r.json()
-                for m in data.get("models", []):
-                    m_name = m.get("name", "")
-                    if m_name:
-                        cfg = ProviderConfig(provider_type=ProviderType.OLLAMA, model=m_name, base_url=ollama_url)
-                        _active_providers[cfg.display_name()] = create_provider(cfg)
-                        logger.info(f"Auto-registered Ollama model: {cfg.display_name()}")
-    except Exception:
-        pass
+    # 4. Check Ollama Local. Skip the localhost probe on Render unless OLLAMA_BASE_URL
+    # is set, so free-tier cold starts do not wait on a missing local daemon.
+    ollama_env = os.getenv("OLLAMA_BASE_URL")
+    should_probe_ollama = bool(ollama_env and ollama_env.strip()) or not os.getenv("RENDER")
+    if should_probe_ollama:
+        ollama_url = (ollama_env or "http://localhost:11434").strip()
+        try:
+            async with httpx.AsyncClient(timeout=2.0) as client:
+                r = await client.get(f"{ollama_url}/api/tags")
+                if r.status_code == 200:
+                    data = r.json()
+                    for m in data.get("models", []):
+                        m_name = m.get("name", "")
+                        if m_name:
+                            cfg = ProviderConfig(provider_type=ProviderType.OLLAMA, model=m_name, base_url=ollama_url)
+                            _active_providers[cfg.display_name()] = create_provider(cfg)
+                            logger.info(f"Auto-registered Ollama model: {cfg.display_name()}")
+        except Exception:
+            pass
 
 
 WEB_DIR = Path(__file__).parent.parent / "web"
+OG_IMAGE_PATH = WEB_DIR / "og-image.png"
+_HOMEPAGE_HTML: Optional[str] = None
+
+
+def _homepage_html() -> Optional[str]:
+    """Return cached homepage HTML so crawlers get a fast server-rendered response."""
+    global _HOMEPAGE_HTML
+    if _HOMEPAGE_HTML is None:
+        index_path = WEB_DIR / "index.html"
+        if index_path.exists():
+            _HOMEPAGE_HTML = index_path.read_text(encoding="utf-8")
+    return _HOMEPAGE_HTML
 
 
 def create_research_app(
@@ -206,12 +222,24 @@ def create_research_app(
         application.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 
     @application.get("/", response_class=HTMLResponse)
+    @application.head("/")
     async def root():
-        index_path = WEB_DIR / "index.html"
-        if index_path.exists():
-            return HTMLResponse(content=index_path.read_text(encoding="utf-8"))
+        html = _homepage_html()
+        if html is not None:
+            return HTMLResponse(content=html)
         return HTMLResponse(
             content="<h1>Aegis Research Lab</h1><p>Web UI at <a href='/static/index.html'>/static/index.html</a> or <a href='/docs'>/docs</a></p>"
+        )
+
+    @application.get("/og-image.png")
+    @application.head("/og-image.png")
+    async def og_image():
+        if not OG_IMAGE_PATH.exists():
+            raise HTTPException(404, "Preview image not found")
+        return FileResponse(
+            OG_IMAGE_PATH,
+            media_type="image/png",
+            headers={"Cache-Control": "public, max-age=86400"},
         )
 
     @application.get("/health")
